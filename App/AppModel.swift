@@ -31,6 +31,11 @@ import UniformTypeIdentifiers
 
     let loupe = Loupe()
     private(set) var print: Darkroom.Print?
+    /// What `print` is a picture of.
+    private var drawn: Darkroom.Request?
+    /// All of the photo shows, so the crop can be laid over it. Not from the
+    /// moment Crop opens: until it's drawn there's still the cut one.
+    var isWhole: Bool { layer?.tool == .crop && look == .edited && drawn?.isCropping == true }
 
     private let darkroom = Darkroom()
     private let file = EditsFile()
@@ -98,7 +103,7 @@ import UniformTypeIdentifiers
                 let print = try await darkroom.print(photo, Darkroom.Request(edits))
                 guard !Task.isCancelled else { return }
                 (self.photo, self.edits, self.saved, self.print) = (photo, edits, saved, print)
-                (selected, focus, isPainting, closeUp) = (nil, nil, false, nil)
+                (selected, focus, isPainting, closeUp, drawn) = (nil, nil, false, nil, nil)
                 history = History(sameTouch: Tune.sameTouch)
                 loupe.reset()
                 notice = nil
@@ -220,6 +225,20 @@ import UniformTypeIdentifiers
 
     // MARK: Drawing
 
+    private var wanted: Darkroom.Request {
+        var request = Darkroom.Request(edits)
+        (request.look, request.closeUp) = (look, closeUp)
+        request.painting = isPainting ? selected : nil
+        request.isCropping = layer?.tool == .crop && look == .edited
+        // What will be kept doesn't show in the picture until Crop is closed,
+        // so pulling a corner is no reason to draw it again.
+        if request.isCropping, var crop = layer {
+            crop.crop.rect = Crop.whole
+            request.edits[crop.id] = crop
+        }
+        return request
+    }
+
     /// Draws what's wanted now, skipping whatever there was no time for.
     func draw() {
         isStale = true
@@ -228,13 +247,11 @@ import UniformTypeIdentifiers
         Task {
             while isStale, let photo {
                 isStale = false
-                var request = Darkroom.Request(edits)
-                (request.look, request.closeUp) = (look, closeUp)
-                request.painting = isPainting ? selected : nil
-                request.isCropping = layer?.tool == .crop && look == .edited
+                let request = wanted
+                guard request != drawn else { continue }
                 do {
                     let print = try await darkroom.print(photo, request)
-                    if self.photo == photo { self.print = print }
+                    if self.photo == photo { (self.print, drawn) = (print, request) }
                 } catch {
                     tell(error)
                 }

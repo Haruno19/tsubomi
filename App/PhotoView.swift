@@ -1,3 +1,4 @@
+import IOSurface
 import SwiftUI
 import TsubomiCore
 import TsubomiImaging
@@ -24,7 +25,7 @@ struct PhotoView: View {
                 let framing = framing(in: space.size, of: print), frame = framing.frame(of: loupe.place), closeUp = closeUp(of: print, in: frame, framing.canvas)
                 ZStack {
                     picture(print, frame.size)
-                        .overlay { if model.layer?.tool == .crop, model.look == .edited { CropFrame(model: model) } }
+                        .overlay { if model.isWhole { CropFrame(model: model) } }
                         .overlay { if model.isPainting, let brush { ring.position(brush) } }
                         .contentShape(.rect)
                         .gesture(paint(on: frame.size), isEnabled: model.isPainting)
@@ -55,11 +56,11 @@ struct PhotoView: View {
     }
 
     private func picture(_ print: Darkroom.Print, _ size: CGSize) -> some View {
-        Image(decorative: print.image, scale: 1).resizable().interpolation(.high)
+        Picture(image: print.image)
             .frame(width: size.width, height: size.height)
             .overlay(alignment: .topLeading) {
                 if let closeUp = print.closeUp {
-                    Image(decorative: closeUp.image, scale: 1).resizable().interpolation(.high)
+                    Picture(image: closeUp.image)
                         .frame(width: closeUp.region.width * size.width, height: closeUp.region.height * size.height)
                         .offset(x: closeUp.region.minX * size.width, y: closeUp.region.minY * size.height)
                 }
@@ -129,6 +130,32 @@ struct PhotoView: View {
         guard !seen.isEmpty else { return nil }
         return .init(region: CGRect(x: (seen.minX - frame.minX) / frame.width, y: (seen.minY - frame.minY) / frame.height, width: seen.width / frame.width, height: seen.height / frame.height),
                      scale: min(1, across / print.size.width))
+    }
+}
+
+/// A picture already on the graphics card, shown from there: SwiftUI's own
+/// `Image` would want it back.
+private struct Picture: NSViewRepresentable {
+    let image: Darkroom.Picture
+
+    func makeNSView(context: Context) -> Holder { Holder() }
+    func updateNSView(_ holder: Holder, context: Context) {
+        if holder.surface !== image.surface { holder.surface = image.surface }
+    }
+
+    final class Holder: NSView {
+        var surface: IOSurface? { didSet { layer?.contents = surface } }
+
+        init() {
+            super.init(frame: .zero)
+            wantsLayer = true
+            layerContentsRedrawPolicy = .never
+            layer?.contentsGravity = .resize
+        }
+
+        required init?(coder: NSCoder) { nil }
+        /// The gestures are SwiftUI's.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }
 

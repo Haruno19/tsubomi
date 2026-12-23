@@ -99,6 +99,15 @@ enum Samples {
 
 /// A picture's colors, to ask for by place.
 struct Pixels {
+    init(_ picture: Darkroom.Picture) {
+        let surface = picture.surface
+        surface.lock(options: .readOnly, seed: nil)
+        defer { surface.unlock(options: .readOnly, seed: nil) }
+        let canvas = CGContext(data: surface.baseAddress, width: surface.width, height: surface.height, bitsPerComponent: 8, bytesPerRow: surface.bytesPerRow, space: CGColorSpace(name: CGColorSpace.displayP3)!,
+                               bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+        self.init(canvas.makeImage()!)
+    }
+
     let width: Int, height: Int
     private let bytes: [UInt8]
 

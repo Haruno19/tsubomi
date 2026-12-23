@@ -1,6 +1,7 @@
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import ImageIO
+import IOSurface
 import TsubomiCore
 import UniformTypeIdentifiers
 
@@ -30,14 +31,14 @@ public actor Darkroom {
 
     // MARK: Asking
 
-    public enum Look: Sendable {
+    public enum Look: Equatable, Sendable {
         case edited
         /// Without its edits the photo keeps its shape, so nothing jumps.
         case sameCrop
         case original
     }
 
-    public struct Request: Sendable {
+    public struct Request: Equatable, Sendable {
         public var edits: Edits
         public var look = Look.edited
         /// The layer whose mask shows, over the whole photo.
@@ -62,11 +63,21 @@ public actor Darkroom {
         }
     }
 
+    /// A picture in the graphics card's memory, ready for a layer to show. A
+    /// `CGImage` there is converted to the screen's colors by the processor,
+    /// on the main thread, which takes longer than drawing it did.
+    public struct Picture: @unchecked Sendable {
+        /// Not written to again once it's drawn, so it can go anywhere.
+        public let surface: IOSurface
+        public var width: Int { surface.width }
+        public var height: Int { surface.height }
+    }
+
     public struct Print: Sendable {
-        public var image: CGImage
+        public var image: Picture
         /// Of the finished picture, in the file's pixels.
         public var size: CGSize
-        public var closeUp: (image: CGImage, region: CGRect)?
+        public var closeUp: (image: Picture, region: CGRect)?
     }
 
     // MARK: Drawing
@@ -120,8 +131,15 @@ public actor Darkroom {
             .cropped(to: CGRect(origin: .zero, size: size))
     }
 
-    private func draw(_ image: CIImage, _ part: CGRect) -> CGImage? {
-        context.createCGImage(image, from: part, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.displayP3)!)
+    private func draw(_ image: CIImage, _ part: CGRect) -> Picture? {
+        let space = CGColorSpace(name: CGColorSpace.displayP3)!
+        guard let surface = IOSurface(properties: [.width: Int(part.width), .height: Int(part.height), .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA]) else { return nil }
+        // Or it would be taken for the screen's own colors.
+        IOSurfaceSetValue(surface, kIOSurfaceColorSpace, space.name ?? CGColorSpace.displayP3)
+        let destination = CIRenderDestination(ioSurface: surface)
+        destination.colorSpace = space
+        guard let task = try? context.startTask(toRender: image, from: part, to: destination, at: .zero), (try? task.waitUntilCompleted()) != nil else { return nil }
+        return Picture(surface: surface)
     }
 
     /// Everything after the negative, in order.
