@@ -9,7 +9,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "TsubomiCore"),
-        .target(name: "TsubomiImaging", dependencies: ["TsubomiCore"]),
+        .target(name: "TsubomiImaging", dependencies: ["TsubomiCore"], resources: [.copy("Films")]),
         .testTarget(name: "TsubomiCoreTests", dependencies: ["TsubomiCore"]),
         .testTarget(name: "TsubomiImagingTests", dependencies: ["TsubomiImaging"]),
     ]

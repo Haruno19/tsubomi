@@ -34,4 +34,5 @@ swift test --package-path Packages/TsubomiKit
 | `App/` | The window |
 | `Packages/TsubomiKit/Sources/TsubomiCore` | Tools, layers, crops, undo, and the files Tsubomi writes. No drawing |
 | `Packages/TsubomiKit/Sources/TsubomiImaging` | Reading, developing, drawing and exporting photos |
+| `Films/` | How the films were matched, and the chart to match them with |
 | `Sketches/` | The window's sketch, which the app was made from |

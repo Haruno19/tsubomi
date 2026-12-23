@@ -356,6 +356,7 @@ import UniformTypeIdentifiers
         focus = .choice
         change { layer in
             let isAgain = layer.choice == choice
+            if layer.tool == .film { return layer.choose(choice > 0 ? Film.allCases[choice - 1] : nil) }
             layer.choice = choice
             guard layer.tool == .crop else { return }
             // The way the photo lies; chosen again, the other way.

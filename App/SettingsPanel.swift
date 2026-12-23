@@ -43,14 +43,14 @@ struct SettingsPanel: View {
         }
         ForEach(layer.tool.items, id: \.self) { item in
             switch item {
-            case .choice: Choices(model: model, layer: layer)
+            case .choice: if layer.tool == .film { Films(model: model, layer: layer) } else { Choices(model: model, layer: layer) }
             case .tint: EmptyView()
             case .dial(let dial):
                 if dial == .grainOpacity { section("Grain") }
                 if dial == .vertical { section("Perspective") }
                 DialRow(model: model, dial: dial)
-                    // No frame to be wide.
-                    .opacity(dial == .width && layer.choice == 0 ? 0.4 : 1)
+                    // No frame to be wide, no film to be strong.
+                    .opacity((dial == .width || dial == .strength) && layer.choice == 0 ? 0.4 : 1)
             }
         }
     }
@@ -88,6 +88,35 @@ private struct Choices: View {
         guard layer.tool == .crop, let ratio = Crop.Ratio(rawValue: index) else { return name }
         let isSideways = index == layer.choice ? layer.crop.isSideways : model.isSideways(ratio)
         return isSideways ? ratio.sidewaysName : ratio.name
+    }
+}
+
+/// By name, with the code Snapseed calls them by.
+private struct Films: View {
+    let model: AppModel
+    let layer: Layer
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(([nil] + Film.allCases).enumerated()), id: \.offset) { index, film in
+                let isChosen = index == layer.choice
+                Button { model.choose(index) } label: {
+                    HStack {
+                        Text(film?.name ?? "None").font(.system(size: 12.5, weight: isChosen ? .medium : .regular))
+                            .foregroundStyle(isChosen ? (model.focus == .choice ? palette.accent : palette.ink) : palette.dim)
+                        Spacer()
+                        Text(film?.code ?? "").font(.system(size: 10.5, design: .monospaced)).foregroundStyle(palette.dim)
+                    }
+                    .padding(.horizontal, 10).frame(height: Tune.filmRow)
+                    .background(isChosen ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+        }
+        .padding(.bottom, 8)
     }
 }
 

@@ -43,6 +43,9 @@ struct Kernels: Sendable {
             let tints = [Zone.shadows, .midtones, .highlights].map { CIVector(cgPoint: layer[$0]) }
             return run("grade", over: image, [tints[0], tints[1], tints[2], layer.amount(.balance)])
         case .film:
+            var image = image
+            if let film = layer.film, layer[.strength] > 0 { image = run("film", over: image, [FilmColours.apply(film, to: image), layer.amount(.strength)]) }
+            guard layer[.grainOpacity] > 0 else { return image }
             return run("grain", over: image, [layer.amount(.grainOpacity), long / 1500 * (0.6 + layer.amount(.grainSize) * 2.4), layer.amount(.grainTexture)])
         case .vignette:
             return run("vignette", over: image, [CIVector(x: extent.midX, y: extent.midY), CIVector(x: extent.width / 2, y: extent.height / 2),
@@ -64,6 +67,9 @@ struct Kernels: Sendable {
     // Working in what the eye sees rather than in light, and back.
     static float3 seen(float3 c) { return sign(c) * pow(abs(c), 1.0 / 2.2); }
     static float3 light(float3 c) { return sign(c) * pow(abs(c), 2.2); }
+    // The same as the films were measured in, to the letter.
+    static float3 encoded(float3 c) { float3 a = abs(c); return sign(c) * select(1.055 * pow(a, 1 / 2.4) - 0.055, a * 12.92, a < 0.0031308); }
+    static float3 decoded(float3 c) { float3 a = abs(c); return sign(c) * select(pow((a + 0.055) / 1.055, 2.4), a / 12.92, a < 0.04045); }
     static float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
     // Without a sine: those show as streaks over an even sky.
     static float speck(float2 p) {
@@ -119,6 +125,13 @@ struct Kernels: Sendable {
         float dark = 1 - smoothstep(0.0, 0.55, l), bright = smoothstep(0.45, 1.0, l);
         c += (push(low) * dark + push(mid) * (1 - dark - bright) + push(high) * bright) * 0.28;
         return float4(light(c), s.a);
+    }
+
+    // A film knows the colours of sRGB. One beyond them is changed as much as
+    // the nearest it knows, so that it stays as vivid as it was.
+    [[stitchable]] float4 film(sample_t s, sample_t filmed, float strength) {
+        float3 c = encoded(s.rgb);
+        return float4(decoded(c + (encoded(filmed.rgb) - saturate(c)) * strength), s.a);
     }
 
     [[stitchable]] float4 grain(sample_t s, float opacity, float size, float texture, destination dest) {

@@ -42,6 +42,28 @@ struct EditsTests {
         #expect(crop.summary == "5:4, Turned \u{2212}90°")
     }
 
+    @Test func aFilmBringsGrain() {
+        var layer = Layer(.film)
+        layer.choose(.kp1)
+        #expect(layer.film == .kp1 && layer.values == [.grainOpacity: Layer.usualGrain])
+        #expect(layer.summary == "Kodak Portra 400, Grain 25")
+        // Changed or taken away, it's not put back by the next film.
+        layer.set(.grainOpacity, to: 0)
+        layer.choose(.tc1)
+        #expect(layer.film == .tc1 && layer.values.isEmpty)
+        layer.choose(nil)
+        #expect(layer.isUntouched)
+        // Nobody asked for the grain itself, so it goes with the film.
+        layer.choose(.fs1)
+        layer.choose(nil)
+        #expect(layer.isUntouched)
+        // Set by hand it stays.
+        layer.set(.grainOpacity, to: 40)
+        layer.choose(.fs1)
+        layer.choose(nil)
+        #expect(layer.values == [.grainOpacity: 40])
+    }
+
     @Test func aRawFilesOwnRestIsRest() {
         var layer = Layer(.raw)
         layer.set(.kelvin, to: 5500, rest: 4830)

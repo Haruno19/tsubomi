@@ -23,15 +23,17 @@ Seven, with Snapseed's names, since that's how the author knows them:
 |---|---|
 | KP1 | Kodak Portra 400 |
 | KP2 | Kodak Portra 160 |
-| KE1 | Kodak E200 |
+| KE2 | To be confirmed: the author asked for KE1, Kodak E200, and exported KE2 |
 | FS1 | Fuji Superia 200 |
 | FS2 | Fuji Superia 800 |
 | FP1 | Fuji Pro 400h |
 | TC1 | Technicolor |
 
-A film sets only the colours. Choosing one turns grain on at its default settings, never at the film's own, and the grain is then adjusted by hand. Grain works without a film too.
+A film sets only the colours, and its strength is how far they go from the photo's to the film's. Choosing one turns grain on at its default settings, never at the film's own, and the grain is then adjusted by hand. Grain works without a film too.
 
-They're built last, matched side by side with photos the author exports from Snapseed at each film's lowest and highest strength.
+Each is a table of what Snapseed's film makes of every colour, worked out by `Films/match.swift` from a photo the author exported without it and with it at its strongest. On that photo Tsubomi's films and Snapseed's differ by 1 level of 255 on average.
+
+The photo has hardly any blue, purple or vivid green, so there the films are carried on from the colours they do know. `Films/chart.png` has every colour: exported from Snapseed with each film, it settles them.
 
 ## Layers
 

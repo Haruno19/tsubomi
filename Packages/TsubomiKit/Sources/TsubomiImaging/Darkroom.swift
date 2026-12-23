@@ -96,7 +96,10 @@ public actor Darkroom {
     /// first time: better while a photo is being chosen.
     public func warmUp() {
         let grey = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 8, height: 8))
-        for tool in Tool.allCases where tool.isLayer { _ = draw(Kernels.shared.apply(Layer(tool), to: grey), grey.extent) }
+        for tool in Tool.allCases where tool.isLayer { 
+            let layer = tool == .film ? Layer(tool, [.grainOpacity: Layer.usualGrain], choice: 1) : Layer(tool)
+            _ = draw(Kernels.shared.apply(layer, to: grey), grey.extent)
+        }
     }
 
     private func turn(to photo: Photo) {

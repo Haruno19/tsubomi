@@ -12,7 +12,7 @@ struct EditsFileTests {
 
     /// Everything there is to save.
     private var full: Edits {
-        var raw = Layer(.raw), adjust = Layer(.adjust), colour = Layer(.colour), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2)
+        var raw = Layer(.raw), adjust = Layer(.adjust), colour = Layer(.colour), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3)
         // At the usual rest, but the file's own is another.
         raw.set(.kelvin, to: 5500, rest: 4830)
         raw.set(.exposure, to: -0.35)

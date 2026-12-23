@@ -34,11 +34,13 @@ public enum Tool: String, CaseIterable, Identifiable, Sendable {
     /// There can be many of these, in any order, each with a mask.
     public var isLayer: Bool { place == 1 }
 
+    /// As they're written in the photo's edits, too.
     public var choices: [String] {
         switch self {
+        case .film: ["None"] + Film.allCases.map(\.code)
         case .crop: Crop.Ratio.allCases.map(\.name)
         case .frame: ["None", "Black", "White"]
-        case .raw, .adjust, .details, .colour, .film, .vignette: []
+        case .raw, .adjust, .details, .colour, .vignette: []
         }
     }
 
@@ -50,7 +52,7 @@ public enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .adjust: dials(.brightness, .contrast, .saturation, .ambiance, .highlights, .shadows, .temperature)
         case .details: dials(.structure, .sharpness)
         case .colour: [.tint(.highlights), .tint(.shadows), .tint(.midtones)] + dials(.balance)
-        case .film: dials(.grainOpacity, .grainSize, .grainTexture)
+        case .film: [.choice] + dials(.strength, .grainOpacity, .grainSize, .grainTexture)
         case .vignette: dials(.vignette, .vignetteSize)
         case .frame: [.choice] + dials(.width)
         }
@@ -80,7 +82,7 @@ public enum Dial: String, CaseIterable, Sendable {
     case brightness, contrast, saturation, ambiance, highlights, shadows, temperature
     case structure, sharpness
     case balance
-    case grainOpacity, grainSize, grainTexture
+    case strength, grainOpacity, grainSize, grainTexture
     case vignette, vignetteSize
     case width
     case brushSize, brushSoftness, brushStrength
@@ -105,7 +107,7 @@ public enum Dial: String, CaseIterable, Sendable {
         case .exposure: -3...3
         case .kelvin: 2000...12000
         case .straighten: -45...45
-        case .recovery, .noise, .rawSharpness, .sharpness, .grainOpacity, .grainSize, .grainTexture,
+        case .recovery, .noise, .rawSharpness, .sharpness, .strength, .grainOpacity, .grainSize, .grainTexture,
              .vignetteSize, .width, .brushSize, .brushSoftness, .brushStrength: 0...100
         default: -100...100
         }
@@ -116,7 +118,7 @@ public enum Dial: String, CaseIterable, Sendable {
     public var rest: Double {
         switch self {
         case .kelvin: 5500
-        case .brushStrength: 100
+        case .strength, .brushStrength: 100
         case .grainSize, .grainTexture, .vignetteSize, .brushSoftness: 50
         case .brushSize: 30
         case .width: 20

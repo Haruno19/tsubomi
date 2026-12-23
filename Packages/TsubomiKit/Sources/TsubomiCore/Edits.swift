@@ -60,6 +60,24 @@ public struct Layer: Identifiable, Equatable, Sendable {
     /// From -1 to 1, or from 0.
     public func amount(_ dial: Dial) -> Double { self[dial] / 100 }
 
+    /// None when there's only grain.
+    public var film: Film? { tool == .film && choice > 0 ? Film.allCases[choice - 1] : nil }
+
+    /// Grain comes with a film, always at the same settings and never at the
+    /// film's own, and goes with it if nobody has touched it since.
+    public mutating func choose(_ film: Film?) {
+        guard tool == .film else { return }
+        let grain: [Dial] = [.grainOpacity, .grainSize, .grainTexture], isUsual = values.filter { grain.contains($0.key) } == [.grainOpacity: Self.usualGrain]
+        if self.film == nil, film != nil, self[.grainOpacity] == 0 { set(.grainOpacity, to: Self.usualGrain) }
+        if film == nil {
+            if isUsual { reset(.grainOpacity) }
+            reset(.strength)
+        }
+        choice = film.flatMap(Film.allCases.firstIndex).map { $0 + 1 } ?? 0
+    }
+
+    public static let usualGrain = 25.0
+
     public var ratio: Crop.Ratio { Crop.Ratio(rawValue: choice) ?? .free }
 
     /// It was opened and nothing was done with it. A mask alone counts, or it
@@ -73,7 +91,7 @@ public struct Layer: Identifiable, Equatable, Sendable {
             if ratio != .free { words.append(crop.isSideways ? ratio.sidewaysName : ratio.name) } else if crop.rect != Crop.whole { words.append("Free") }
             if crop.turns != 0 { words.append("Turned \(crop.turns == 3 ? "\u{2212}90" : "\(crop.turns * 90)")°") }
         } else if choice > 0 {
-            words.append(tool.choices[choice])
+            words.append(film?.name ?? tool.choices[choice])
         }
         words += Zone.allCases.filter { tints[$0] != nil }.map(\.name)
         for case .dial(let dial) in tool.items where values[dial] != nil {

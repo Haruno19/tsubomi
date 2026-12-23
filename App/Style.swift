@@ -18,6 +18,7 @@ enum Tune {
     static let leastWindow = CGSize(width: 860, height: 560)
     static let layersWidth: CGFloat = 212
     static let settingsWidth: CGFloat = 256
+    static let filmRow: CGFloat = 26
     static let layerHeight: CGFloat = 44
     static let toolWidth: CGFloat = 92
     static let wheel: CGFloat = 104

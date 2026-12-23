@@ -25,6 +25,18 @@ enum Samples {
         return canvas.makeImage()!
     }
 
+    /// One colour next to the other, from the left.
+    static func stripes(_ colors: [[Int]]) -> CGImage {
+        let canvas = CGContext(data: nil, width: colors.count * 100, height: 100, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                               bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        for (index, color) in colors.enumerated() {
+            let c = color.map { CGFloat($0) / 255 }
+            canvas.setFillColor(CGColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1))
+            canvas.fill(CGRect(x: index * 100, y: 0, width: 100, height: 100))
+        }
+        return canvas.makeImage()!
+    }
+
     static func write(_ image: CGImage, _ name: String, orientation: Int = 1, in folder: URL) throws -> URL {
         let url = folder.appending(path: name), type = UTType(filenameExtension: url.pathExtension)!
         let destination = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil)!

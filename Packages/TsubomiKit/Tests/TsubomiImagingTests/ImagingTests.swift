@@ -35,7 +35,7 @@ struct ImagingTests {
     @Test func everyDialDoesSomething() async throws {
         let photo = try photo()
         for tool in [Tool.adjust, .details, .film, .vignette, .crop] {
-            for case .dial(let dial) in tool.items where ![.grainSize, .grainTexture, .vignetteSize].contains(dial) {
+            for case .dial(let dial) in tool.items where ![.strength, .grainSize, .grainTexture, .vignetteSize].contains(dial) {
                 for value in [dial.range.lowerBound, dial.range.upperBound] where value != dial.rest {
                     let after = try await print(photo, [Layer(tool, [dial: value])]), before = try Pixels(photo.url)
                     var changed = 0
@@ -43,6 +43,27 @@ struct ImagingTests {
                     #expect(changed > 10, "\(dial) at \(value)")
                 }
             }
+        }
+    }
+
+    /// Five colours, and what Snapseed made of them in the photos the films
+    /// were matched to: dark, teal, clay, wood and wall.
+    @Test(arguments: [
+        (Film.kp1, [[45, 99, 92], [132, 42, 4], [195, 180, 170], [203, 194, 189]]), (.kp2, [[70, 104, 82], [124, 56, 2], [201, 190, 170], [212, 208, 195]]),
+        (.ke2, [[73, 100, 99], [143, 29, 1], [206, 193, 179], [217, 212, 204]]), (.fs1, [[46, 82, 81], [130, 40, 5], [206, 187, 179], [220, 210, 206]]),
+        (.fs2, [[60, 93, 94], [110, 29, 1], [203, 186, 169], [215, 208, 190]]), (.fp1, [[32, 97, 101], [129, 38, 2], [194, 178, 169], [206, 199, 195]]),
+        (.tc1, [[46, 91, 101], [120, 44, 10], [206, 184, 173], [222, 209, 201]]),
+    ]) func filmsAreSnapseeds(_ film: Film, _ filmed: [[Int]]) async throws {
+        let before = [[59, 91, 94], [120, 48, 0], [196, 177, 161], [213, 203, 190]]
+        let photo = try Photo(url: Samples.write(Samples.stripes(before), "stripes.png", in: Samples.folder())), choice = Film.allCases.firstIndex(of: film)! + 1
+        let whole = try await print(photo, [Layer(.film, choice: choice)]), half = try await print(photo, [Layer(.film, [.strength: 50], choice: choice)]), none = try await print(photo, [Layer(.film, [.strength: 0], choice: choice)])
+        // Read back the same way, so only the film is between them.
+        let wanted = try Pixels(Samples.write(Samples.stripes(filmed), "wanted.png", in: Samples.folder())), start = try Pixels(photo.url)
+        for x in [0.125, 0.375, 0.625, 0.875] {
+            #expect(Pixels.far(whole[x, 0.5], wanted[x, 0.5]) <= 3, "\(film) at \(x)")
+            #expect(Pixels.far(none[x, 0.5], start[x, 0.5]) <= 1)
+            let middle = zip(start[x, 0.5], wanted[x, 0.5]).map { (Double($0) + Double($1)) / 2 }
+            #expect(zip(half[x, 0.5], middle).allSatisfy { abs(Double($0) - $1) <= 3 }, "\(film) half way at \(x)")
         }
     }
 
