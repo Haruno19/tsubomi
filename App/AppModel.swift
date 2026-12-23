@@ -118,6 +118,8 @@ import UniformTypeIdentifiers
         }
     }
 
+    var hasUnsaved: Bool { photo != nil && saved != nil && edits.kept != saved }
+
     func save() async {
         let kept = edits.kept
         guard let photo, let saved, kept != saved else { return }

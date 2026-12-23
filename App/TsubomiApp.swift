@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The last change may still be waiting to be written.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard model.hasUnsaved else { return .terminateNow }
         Task {
             await model.save()
             sender.reply(toApplicationShouldTerminate: true)
