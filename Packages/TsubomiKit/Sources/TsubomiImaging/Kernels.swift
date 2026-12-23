@@ -1,0 +1,154 @@
+import CoreImage
+import TsubomiCore
+
+/// What Core Image has no filter for.
+///
+/// Compiled from text when first used: a package can't build Core Image's
+/// kernels ahead of time without flags SwiftPM won't take.
+struct Kernels: Sendable {
+    static let shared = Kernels()
+
+    private let all: [String: CIColorKernel]
+
+    private init() {
+        do {
+            let kernels = try CIKernel.kernels(withMetalString: Self.source)
+            all = Dictionary(uniqueKeysWithValues: kernels.compactMap { kernel in (kernel as? CIColorKernel).map { (kernel.name, $0) } })
+        } catch {
+            fatalError("The kernels don't compile: \(error)")
+        }
+    }
+
+    private func run(_ name: String, over image: CIImage, _ arguments: [Any]) -> CIImage {
+        all[name]?.apply(extent: image.extent, arguments: [image] + arguments) ?? image
+    }
+
+    // MARK: The tools
+
+    /// Every size is a part of the photo's long side, so a preview, a corner
+    /// seen close up and the exported file all look the same.
+    private func blurred(_ image: CIImage, _ part: CGFloat) -> CIImage {
+        image.clampedToExtent().applyingGaussianBlur(sigma: max(image.extent.width, image.extent.height) * part).cropped(to: image.extent)
+    }
+
+    func apply(_ layer: Layer, to image: CIImage) -> CIImage {
+        let extent = image.extent, long = max(extent.width, extent.height)
+        switch layer.tool {
+        case .adjust:
+            return run("adjust", over: image, [blurred(image, 0.02), layer.amount(.brightness), layer.amount(.contrast), layer.amount(.saturation), layer.amount(.ambiance),
+                                               layer.amount(.highlights), layer.amount(.shadows), layer.amount(.temperature)])
+        case .details:
+            return run("details", over: image, [blurred(image, 0.012), blurred(image, 0.0006), layer.amount(.structure), layer.amount(.sharpness)])
+        case .colour:
+            let tints = [Zone.shadows, .midtones, .highlights].map { CIVector(cgPoint: layer[$0]) }
+            return run("grade", over: image, [tints[0], tints[1], tints[2], layer.amount(.balance)])
+        case .film:
+            return run("grain", over: image, [layer.amount(.grainOpacity), long / 1500 * (0.6 + layer.amount(.grainSize) * 2.4), layer.amount(.grainTexture)])
+        case .vignette:
+            return run("vignette", over: image, [CIVector(x: extent.midX, y: extent.midY), CIVector(x: extent.width / 2, y: extent.height / 2),
+                                                 layer.amount(.vignette), layer.amount(.vignetteSize)])
+        case .raw, .crop, .frame:
+            return image
+        }
+    }
+
+    /// Brings what's brighter than white back below it.
+    func recover(_ image: CIImage, by amount: Double) -> CIImage { run("recover", over: image, [amount]) }
+
+    // MARK: Text
+
+    private static let source = """
+    #include <CoreImage/CoreImage.h>
+    using namespace metal;
+
+    // Working in what the eye sees rather than in light, and back.
+    static float3 seen(float3 c) { return sign(c) * pow(abs(c), 1.0 / 2.2); }
+    static float3 light(float3 c) { return sign(c) * pow(abs(c), 2.2); }
+    static float luma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+    // Without a sine: those show as streaks over an even sky.
+    static float speck(float2 p) {
+        float3 q = fract(float3(p.xyx) * 0.1031);
+        q += dot(q, q.yzx + 33.33);
+        return fract((q.x + q.y) * q.z);
+    }
+    static float mist(float2 p) {
+        float2 i = floor(p), f = fract(p);
+        f = f * f * (3 - 2 * f);
+        return mix(mix(speck(i), speck(i + float2(1, 0)), f.x), mix(speck(i + float2(0, 1)), speck(i + float2(1, 1)), f.x), f.y);
+    }
+    // A point of the wheel as a push of the three colours that keeps the
+    // brightness: red to the right, green and blue a third of the way round.
+    static float3 push(float2 p) {
+        float3 c = float3(p.x, dot(p, float2(-0.5, 0.866)), dot(p, float2(-0.5, -0.866)));
+        return c - luma(c);
+    }
+
+    extern "C" { namespace coreimage {
+
+    [[stitchable]] float4 adjust(sample_t s, sample_t blurred, float brightness, float contrast, float saturation, float ambiance,
+                                 float highlights, float shadows, float warmth) {
+        float3 c = s.rgb;
+        // By how light the surroundings are, not the pixel: edges stay crisp.
+        float l = luma(seen(max(blurred.rgb, 0.0)));
+        float stops = highlights * smoothstep(0.35, 1.0, l) * 1.3 + shadows * (1 - smoothstep(0.0, 0.6, l)) * 1.5 + ambiance * (0.5 - l) * 1.2;
+        c *= exp2(stops);
+        float3 warm = float3(1 + 0.30 * warmth, 1.0, 1 - 0.34 * warmth);
+        c *= warm / luma(warm);
+        c = seen(c);
+        c = sign(c) * pow(abs(c), exp2(-brightness * 0.9));
+        float3 curved = select(1 - 2 * (1 - c) * (1 - c), 2 * c * c, c < 0.5);
+        curved = select(curved, c, c > 1);
+        c = contrast > 0 ? mix(c, curved, contrast) : mix(c, float3(0.5), -contrast * 0.55);
+        c = mix(float3(luma(c)), c, max(0.0, 1 + saturation + ambiance * 0.3));
+        return float4(light(c), s.a);
+    }
+
+    [[stitchable]] float4 details(sample_t s, sample_t wide, sample_t fine, float structure, float sharpness) {
+        float3 c = seen(s.rgb);
+        float l = luma(c);
+        float broad = l - luma(seen(wide.rgb)), edge = l - luma(seen(fine.rgb));
+        // Less where there's no room left above or below.
+        float room = 4 * saturate(l) * (1 - saturate(l)) * 0.75 + 0.25;
+        c += broad * structure * 1.1 * room + edge * sharpness * 2.2;
+        return float4(light(c), s.a);
+    }
+
+    [[stitchable]] float4 grade(sample_t s, float2 low, float2 mid, float2 high, float balance) {
+        float3 c = seen(s.rgb);
+        float l = saturate(luma(c) + balance * 0.3);
+        float dark = 1 - smoothstep(0.0, 0.55, l), bright = smoothstep(0.45, 1.0, l);
+        c += (push(low) * dark + push(mid) * (1 - dark - bright) + push(high) * bright) * 0.28;
+        return float4(light(c), s.a);
+    }
+
+    [[stitchable]] float4 grain(sample_t s, float opacity, float size, float texture, destination dest) {
+        float2 p = dest.coord() / size;
+        float soft = mist(p) + mist(p * 2.1 + 17) * 0.5 - 0.75;
+        float hard = speck(floor(p * 1.6)) - 0.5;
+        float n = mix(soft, hard, texture);
+        float3 c = seen(s.rgb);
+        float l = saturate(luma(c));
+        c += n * opacity * 0.42 * (0.35 + 2.6 * l * (1 - l));
+        return float4(light(c), s.a);
+    }
+
+    [[stitchable]] float4 vignette(sample_t s, float2 center, float2 half_size, float strength, float size, destination dest) {
+        float2 p = (dest.coord() - center) / half_size;
+        float reach = 0.35 + size * 0.9;
+        float edge = smoothstep(reach * 0.55, reach * 0.55 + 0.95, length(p));
+        return float4(s.rgb * exp2(strength * 3.0 * edge), s.a);
+    }
+
+    // Everything over the knee is squeezed into what's left below white, by
+    // the brightest of the three so that colours keep their hue.
+    [[stitchable]] float4 recover(sample_t s, float amount) {
+        float knee = mix(1.0, 0.45, amount), room = 1.02 - knee;
+        float m = max(max(s.r, s.g), s.b);
+        if (m <= knee) return s;
+        float squeezed = knee + room * (1 - exp(-(m - knee) / room));
+        return float4(s.rgb * mix(1.0, squeezed / m, saturate(amount * 4)), s.a);
+    }
+
+    } }
+    """
+}

@@ -1,0 +1,193 @@
+import CoreImage
+import Foundation
+import ImageIO
+import Testing
+import TsubomiCore
+@testable import TsubomiImaging
+
+struct ImagingTests {
+    private let corners = [(0.25, 0.25), (0.75, 0.25), (0.75, 0.75), (0.25, 0.75)]
+
+    private func photo(_ name: String = "a.png", _ width: Int = 600, _ height: Int = 400, orientation: Int = 1) throws -> Photo {
+        try Photo(url: Samples.write(Samples.quarters(width, height), name, orientation: orientation, in: Samples.folder()))
+    }
+
+    private func print(_ photo: Photo, _ layers: [Layer], _ change: (inout Darkroom.Request) -> Void = { _ in }) async throws -> Pixels {
+        var request = Darkroom.Request(Edits(layers))
+        change(&request)
+        return Pixels(try await Darkroom().print(photo, request).image)
+    }
+
+    @Test func withNoEditsNothingChanges() async throws {
+        let photo = try photo(), before = try Pixels(photo.url), after = try await print(photo, [])
+        #expect(after.width == 600 && after.height == 400)
+        for (x, y) in corners { #expect(Pixels.far(before[x, y], after[x, y]) <= 1) }
+    }
+
+    /// Every tool, open and not touched yet.
+    @Test(arguments: Tool.allCases) func atRestAToolDoesNothing(_ tool: Tool) async throws {
+        let photo = try photo(), before = try Pixels(photo.url), after = try await print(photo, [Layer(tool)])
+        for (x, y) in corners { #expect(Pixels.far(before[x, y], after[x, y]) <= 1, "\(tool)") }
+    }
+
+    /// Every dial that does something by itself, at both ends: it changes
+    /// the picture, and leaves no hole in it.
+    @Test func everyDialDoesSomething() async throws {
+        let photo = try photo()
+        for tool in [Tool.adjust, .details, .film, .vignette, .crop] {
+            for case .dial(let dial) in tool.items where ![.grainSize, .grainTexture, .vignetteSize].contains(dial) {
+                for value in [dial.range.lowerBound, dial.range.upperBound] where value != dial.rest {
+                    let after = try await print(photo, [Layer(tool, [dial: value])]), before = try Pixels(photo.url)
+                    var changed = 0
+                    for x in stride(from: 0.02, to: 1, by: 0.016) { for y in stride(from: 0.02, to: 1, by: 0.024) where Pixels.far(before[x, y], after[x, y]) > 2 { changed += 1 } }
+                    #expect(changed > 10, "\(dial) at \(value)")
+                }
+            }
+        }
+    }
+
+    @Test func aPhotoLyingOnItsSideStandsUp() async throws {
+        let photo = try photo("a.jpg", orientation: 6), after = try await print(photo, [])
+        #expect(photo.size == CGSize(width: 400, height: 600) && after.width == 400 && after.height == 600)
+        // Turned with the clock: what was at the bottom left is at the top left.
+        #expect(Pixels.far(after[0.25, 0.25], [128, 128, 128]) < 12)
+    }
+
+    @Test func turnsAndCuts() async throws {
+        let photo = try photo()
+        var turned = Layer(.crop)
+        turned.crop.turn(clockwise: true)
+        let after = try await print(photo, [turned])
+        #expect(after.width == 400 && after.height == 600 && after[0.25, 0.25][0] == after[0.25, 0.25][2] && after[0.75, 0.25][0] > 150)
+        var cut = Layer(.crop)
+        cut.crop.rect = CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5)
+        let green = try await print(photo, [cut])
+        #expect(green.width == 300 && green.height == 200)
+        for (x, y) in corners { #expect(green[x, y][1] > green[x, y][0] + 60) }
+        // While choosing it's all there.
+        #expect(try await print(photo, [cut]) { $0.isCropping = true }.width == 600)
+    }
+
+    /// Whichever way it's turned and tilted, no corner is empty.
+    @Test func neverLeavesEmptyCorners() async throws {
+        let photo = try photo()
+        for (straighten, vertical, horizontal) in [(12.0, 0.0, 0.0), (-45, 0, 0), (0, 100, -100), (30, -100, 60), (0.1, 0, 0)] {
+            let after = try await print(photo, [Layer(.crop, [.straighten: straighten, .vertical: vertical, .horizontal: horizontal])])
+            #expect(after.width == 600 && after.height == 400)
+            for (x, y) in [(0.002, 0.002), (0.998, 0.002), (0.002, 0.998), (0.998, 0.998)] { #expect(after.light(x, y) > 150, "\(straighten) \(vertical) \(horizontal)") }
+        }
+    }
+
+    @Test func framesAreOutside() async throws {
+        let photo = try photo(), after = try await print(photo, [Layer(.frame, [.width: 40], choice: 2)])
+        #expect(after.width == 720 && after.height == 520 && after[0.02, 0.5] == [255, 255, 255] && after[0.25, 0.3][0] > 150)
+    }
+
+    @Test func aMaskSaysWhere() async throws {
+        let photo = try photo()
+        var layer = Layer(.adjust, [.brightness: 80])
+        layer.mask = [Stroke(points: [CGPoint(x: 0.25, y: 0.1), CGPoint(x: 0.25, y: 0.9)], radius: 0.1, softness: 0.3, strength: 1, isErasing: false)]
+        let before = try Pixels(photo.url), after = try await print(photo, [layer])
+        #expect(after.light(0.25, 0.75) > before.light(0.25, 0.75) + 60)
+        #expect(Pixels.far(after[0.75, 0.25], before[0.75, 0.25]) <= 1)
+        layer.mask.append(Stroke(points: [CGPoint(x: 0.25, y: 0.75)], radius: 0.1, softness: 0, strength: 1, isErasing: true))
+        let erased = try await print(photo, [layer])
+        #expect(Pixels.far(erased[0.25, 0.75], before[0.25, 0.75]) <= 1 && erased.light(0.25, 0.25) > before.light(0.25, 0.25) + 60)
+    }
+
+    /// Drawn as the brush moves, it's what it is drawn all at once.
+    @Test func aStrokeGrowsIntoItself() throws {
+        let points = (0..<60).map { CGPoint(x: 0.1 + Double($0) * 0.013, y: 0.5 + sin(Double($0) / 6) * 0.3) }
+        var growing = MaskPainter(), layer = Layer(.adjust)
+        let size = CGSize(width: 600, height: 400)
+        layer.mask = [Stroke(radius: 0.06, softness: 0.6, strength: 0.7, isErasing: false)]
+        for point in points {
+            layer.mask[0].points.append(point)
+            _ = growing.mask(for: layer, of: size, over: CGRect(origin: .zero, size: size))
+        }
+        var fresh = MaskPainter()
+        let context = CIContext(), extent = CGRect(origin: .zero, size: size)
+        let a = Pixels(context.createCGImage(growing.mask(for: layer, of: size, over: extent)!, from: extent)!), b = Pixels(context.createCGImage(fresh.mask(for: layer, of: size, over: extent)!, from: extent)!)
+        for x in stride(from: 0.0, to: 1, by: 0.02) { for y in stride(from: 0.0, to: 1, by: 0.02) { #expect(Pixels.far(a[x, y], b[x, y]) <= 1) } }
+    }
+
+    /// Close up, from the file's own pixels, it's the same picture.
+    @Test func closeUpIsWhatsExported() async throws {
+        let photo = try photo("large.png", 3600, 2400), darkroom = Darkroom()
+        var crop = Layer(.crop, [.straighten: 3])
+        crop.crop.rect = CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.7)
+        var request = Darkroom.Request(Edits([Layer(.adjust, [.shadows: 60, .contrast: 20]), Layer(.details, [.structure: 50]), Layer(.vignette, [.vignette: -50]), crop, Layer(.frame, [.width: 10], choice: 2)]))
+        request.closeUp = .init(region: CGRect(x: 0.4, y: 0.35, width: 0.2, height: 0.3), scale: 1)
+        let print = try await darkroom.print(photo, request), close = try #require(print.closeUp)
+        let url = photo.url.deletingLastPathComponent().appending(path: "out.png")
+        try await darkroom.export(photo, request.edits, to: url, as: .png)
+        let whole = try Pixels(url), part = Pixels(close.image), small = Pixels(print.image)
+        #expect(abs(Double(whole.width) - print.size.width) <= 2)
+        for x in stride(from: 0.03, to: 1, by: 0.07) {
+            for y in stride(from: 0.03, to: 1, by: 0.07) {
+                let at = (close.region.minX + x * close.region.width, close.region.minY + y * close.region.height)
+                // Near the lines between the colours a pixel makes a difference.
+                // The crop's middle isn't the photo's: they cross lower down.
+                guard abs(at.0 - 0.5) > 0.03, abs(at.1 - 0.56) > 0.05 else { continue }
+                #expect(Pixels.far(part[x, y], whole[at.0, at.1]) <= 2)
+                #expect(Pixels.far(small[at.0, at.1], whole[at.0, at.1]) <= 5, "\(at) \(small[at.0, at.1]) \(whole[at.0, at.1])")
+            }
+        }
+    }
+
+    // MARK: Exporting
+
+    @Test(arguments: ["jpg", "png"]) func exportsWithoutTouchingThePhoto(_ kind: String) async throws {
+        let photo = try photo("a.jpg", orientation: 6), before = try Data(contentsOf: photo.url)
+        let url = photo.url.deletingLastPathComponent().appending(path: "b.\(kind)")
+        try await Darkroom().export(photo, Edits([Layer(.adjust, [.contrast: 20])]), to: url, as: kind == "jpg" ? .jpeg : .png)
+        #expect(try Data(contentsOf: photo.url) == before)
+        let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+        #expect(CGImageSourceGetType(source) as String? == (kind == "jpg" ? "public.jpeg" : "public.png"))
+        let properties = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        #expect(properties[kCGImagePropertyPixelWidth] as? Int == 400 && properties[kCGImagePropertyOrientation] as? Int ?? 1 == 1)
+        let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        #expect(exif?[kCGImagePropertyExifDateTimeOriginal] as? String == "2026:12:23 10:00:00")
+    }
+
+    @Test func neverExportsOverThePhoto() async throws {
+        let photo = try photo("a.jpg"), before = try Data(contentsOf: photo.url), folder = photo.url.deletingLastPathComponent()
+        let link = folder.appending(path: "link.jpg"), twin = folder.appending(path: "twin.jpg")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: photo.url)
+        try FileManager.default.linkItem(at: photo.url, to: twin)
+        for url in [photo.url, link, twin] {
+            await #expect(throws: TsubomiError.overOriginal(file: "a.jpg")) { try await Darkroom().export(photo, Edits(), to: url, as: .jpeg) }
+        }
+        #expect(try Data(contentsOf: photo.url) == before)
+    }
+
+    @Test func whatIsntAPhotoIsAnError() throws {
+        let url = try Samples.folder().appending(path: "a.jpg")
+        try Data("not a photo".utf8).write(to: url)
+        #expect(throws: TsubomiError.notAPhoto(file: "a.jpg")) { try Photo(url: url) }
+    }
+
+    // MARK: RAW
+
+    @Test func developsRaw() async throws {
+        let photo = try Photo(url: Samples.dng(in: Samples.folder())), darkroom = Darkroom()
+        #expect(photo.isRaw && photo.size.width > 600 && photo.rests[.kelvin] != nil)
+        func pixels(_ values: [Dial: Double], _ look: Darkroom.Look = .edited) async throws -> Pixels {
+            var request = Darkroom.Request(Edits([Layer(.raw, values)]))
+            request.look = look
+            return Pixels(try await darkroom.print(photo, request).image)
+        }
+        let plain = try await pixels([:]), lighter = try await pixels([.exposure: 1]), again = try await pixels([:])
+        Swift.print("raw rests", photo.rests, photo.size, "ramp", stride(from: 0.1, to: 1, by: 0.1).map { plain[$0, 0.5] })
+        #expect(plain.light(0.8, 0.5) > plain.light(0.2, 0.5))
+        #expect(lighter.light(0.4, 0.5) > plain.light(0.4, 0.5) + 30)
+        // The filter is used again: nothing set once may stay set.
+        #expect(Pixels.far(plain[0.4, 0.5], again[0.4, 0.5]) <= 1)
+        #expect(Pixels.far(try await pixels([.exposure: 2, .noise: 100], .sameCrop)[0.4, 0.5], plain[0.4, 0.5]) <= 1)
+        let warm = try await pixels([.kelvin: 9000]), cool = try await pixels([.kelvin: 3000])
+        #expect(warm[0.4, 0.5][0] - warm[0.4, 0.5][2] > cool[0.4, 0.5][0] - cool[0.4, 0.5][2] + 20)
+        let bright = try await pixels([.exposure: 1.5]), recovered = try await pixels([.exposure: 1.5, .recovery: 100])
+        Swift.print("bright", stride(from: 0.4, to: 1, by: 0.1).map { bright[$0, 0.5] }, "recovered", stride(from: 0.4, to: 1, by: 0.1).map { recovered[$0, 0.5] })
+        #expect(recovered.light(0.55, 0.5) < bright.light(0.55, 0.5) - 6)
+    }
+}
