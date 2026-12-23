@@ -15,7 +15,27 @@ enum Tune {
     static let settingsWidth: CGFloat = 256
     static let layerHeight: CGFloat = 44
     static let toolWidth: CGFloat = 92
-    static let topBar: CGFloat = 40
+    /// As tall as the title bar, so the traffic lights are in its middle.
+    static let strip: CGFloat = 40
+    /// Floating, it's a thinner card around them.
+    static let stripInset: CGFloat = 6
+    /// Where the traffic lights end, and some air.
+    static let pastLights: CGFloat = 84
+    static let panelInset: CGFloat = 14
+    static let floatingTools: CGFloat = 62
+    /// Around the photo when it just fits.
+    static let margin: CGFloat = 24
+    static let floatingMargin: CGFloat = 14
+
+    /// How much more push it takes to leave a stop: 0.08 is an 8% pinch.
+    static let stopHold: CGFloat = 0.08
+    /// The most it shrinks past all in view before it springs back.
+    static let give: CGFloat = 0.1
+    static let zoomStep: CGFloat = 0.25
+    static let wheelNotch: CGFloat = 0.1
+    /// Into a stop, and back from too small.
+    static let settle = Animation.spring(response: 0.2, dampingFraction: 0.9)
+    static let letGo = Animation.spring(response: 0.32, dampingFraction: 0.72)
     static let paneRadius: CGFloat = 16
     static let wheel: CGFloat = 104
 }
@@ -66,8 +86,6 @@ struct Mark: View {
 
 /// Only its icon until the pointer is on it. `hold` is for what lasts as long as the press.
 struct QuietButton: View {
-    @Environment(\.palette) private var palette
-    @State private var isHovered = false
     let symbol: String
     let help: String
     var isEnabled = true
@@ -75,22 +93,30 @@ struct QuietButton: View {
     var action: () -> Void = {}
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: 13, weight: .medium))
-            .frame(width: 30, height: 26)
-            .background(isHovered && isEnabled ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
-            .contentShape(.rect)
-            .foregroundStyle(isHovered && isEnabled ? palette.ink : palette.dim)
-            .opacity(isEnabled ? 1 : 0.35)
-            .onHover { inside in withAnimation(Tune.hover) { isHovered = inside } }
-            .gesture(DragGesture(minimumDistance: 0).onChanged { _ in hold?(true) }.onEnded { _ in
-                if let hold { hold(false) } else if isEnabled { action() }
-            })
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 13, weight: .medium)) }
+            .buttonStyle(Quiet(hold: hold))
+            .disabled(!isEnabled)
             .help(help)
-            .accessibilityElement()
             .accessibilityLabel(help)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { action() }
+    }
+
+    private struct Quiet: ButtonStyle {
+        let hold: ((Bool) -> Void)?
+        @Environment(\.palette) private var palette
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var isHovered = false
+
+        func makeBody(configuration: Configuration) -> some View {
+            let isLit = isEnabled && (isHovered || configuration.isPressed)
+            configuration.label
+                .frame(width: 30, height: 24)
+                .background(isLit ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
+                .contentShape(.rect)
+                .foregroundStyle(isLit ? palette.ink : palette.dim)
+                .opacity(isEnabled ? 1 : 0.35)
+                .onHover { inside in withAnimation(Tune.hover) { isHovered = inside } }
+                .onChange(of: configuration.isPressed) { _, isPressed in hold?(isPressed) }
+        }
     }
 }
 

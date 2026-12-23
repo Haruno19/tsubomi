@@ -153,6 +153,12 @@ actor Darkroom {
         ] as CFDictionary)
     }
 
+    nonisolated static func longSide(of url: URL) -> CGFloat {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return 0 }
+        return max(properties[kCGImagePropertyPixelWidth] as? CGFloat ?? 0, properties[kCGImagePropertyPixelHeight] as? CGFloat ?? 0)
+    }
+
     /// Hills at dusk, for when there's no photo.
     nonisolated static func madeUp() -> CGImage {
         let size = CGSize(width: 1500, height: 1000)

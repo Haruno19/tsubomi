@@ -10,6 +10,10 @@
 // dropped on the window. The films and exporting do nothing yet, and the
 // crop has no handles to drag. ⌃R is as if the photo weren't RAW.
 //
+// Pinch, or turn a mouse's wheel, to zoom: it catches where the photo is all
+// in view, where it fills the window and at its real size. Two fingers or a
+// drag move it. ⌘0 is all in view, Z its real size.
+//
 // WINDOW_RENDER=<folder> writes pictures of it there and quits.
 
 import AppKit
@@ -45,15 +49,14 @@ private struct Docked: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            Strip(model: model).frame(height: Tune.strip)
+            palette.rule.frame(height: 1)
             HStack(spacing: 0) {
                 if model.showsLayers {
-                    LayerList(model: model).padding(.top, 34).frame(width: Tune.layersWidth)
+                    LayerList(model: model).frame(width: Tune.layersWidth)
                     palette.rule.frame(width: 1)
                 }
-                VStack(spacing: 0) {
-                    TopBar(model: model)
-                    Picture(model: model).padding(EdgeInsets(top: 4, leading: 24, bottom: 24, trailing: 24))
-                }
+                Picture(model: model)
                 if model.layer != nil {
                     palette.rule.frame(width: 1)
                     SettingsPanel(model: model).frame(width: Tune.settingsWidth)
@@ -69,92 +72,144 @@ private struct Floating: View {
     let model: Model
 
     var body: some View {
-        Picture(model: model).padding(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
-            .overlay(alignment: .topTrailing) { TopBar(model: model, isBare: true).modifier(Pane()).padding(14) }
+        Picture(model: model)
             .overlay(alignment: .leading) {
                 if model.showsLayers, !model.layers.isEmpty {
-                    LayerList(model: model, isBare: true).modifier(Pane()).frame(width: Tune.layersWidth).fixedSize(horizontal: false, vertical: true).padding(14)
+                    LayerList(model: model, isBare: true).modifier(Pane()).frame(width: Tune.layersWidth).fixedSize(horizontal: false, vertical: true).padding(Tune.panelInset)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }
             }
             .overlay(alignment: .trailing) {
                 if model.layer != nil {
-                    SettingsPanel(model: model, isBare: true).modifier(Pane()).frame(width: Tune.settingsWidth).fixedSize(horizontal: false, vertical: true).padding(14)
+                    SettingsPanel(model: model, isBare: true).modifier(Pane()).frame(width: Tune.settingsWidth).fixedSize(horizontal: false, vertical: true).padding(Tune.panelInset)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .overlay(alignment: .bottom) { Toolbar(model: model).frame(height: 62).padding(.horizontal, 8).modifier(Pane()).fixedSize().padding(14) }
+            .overlay(alignment: .bottom) { Toolbar(model: model).frame(height: Tune.floatingTools).padding(.horizontal, 8).modifier(Pane()).fixedSize().padding(Tune.panelInset) }
+            .overlay(alignment: .top) {
+                Strip(model: model, inset: Tune.stripInset).frame(height: Tune.strip - Tune.stripInset * 2)
+                    .modifier(Pane(radius: Tune.strip / 2 - Tune.stripInset)).padding(Tune.stripInset)
+            }
     }
 }
 
 private struct Pane: ViewModifier {
+    var radius = Tune.paneRadius
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
         if Delegate.isRendering {
             // Glass doesn't come out in a picture; this is about what it looks like.
-            content.background { RoundedRectangle(cornerRadius: Tune.paneRadius, style: .continuous).fill(palette.surface.opacity(0.86)).strokeBorder(palette.rule) }
+            content.background { RoundedRectangle(cornerRadius: radius, style: .continuous).fill(palette.surface.opacity(0.86)).strokeBorder(palette.rule) }
         } else {
-            content.glassEffect(.regular.tint(palette.surface.opacity(0.6)), in: .rect(cornerRadius: Tune.paneRadius, style: .continuous))
+            content.glassEffect(.regular.tint(palette.surface.opacity(0.6)), in: .rect(cornerRadius: radius, style: .continuous))
         }
     }
 }
 
-// MARK: - Over the photo
+// MARK: - The title strip
 
-private struct TopBar: View {
+/// Around the traffic lights: the photo's name, and the few buttons that
+/// aren't tools. The window is moved by it.
+private struct Strip: View {
     let model: Model
-    var isBare = false
+    /// How far in from the window's edge it starts.
+    var inset: CGFloat = 0
     @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: 2) {
-            if !isBare {
-                Text(model.name).font(.system(size: 12.5)).foregroundStyle(palette.dim).lineLimit(1).truncationMode(.middle)
-                    .padding(.leading, model.showsLayers ? 10 : 74)
-                Spacer()
+            Text(model.name).font(.system(size: 12.5)).foregroundStyle(palette.dim).lineLimit(1).truncationMode(.middle)
+            if let percent = model.percent {
+                Text("\(percent)%").font(.system(size: 12.5)).monospacedDigit().foregroundStyle(palette.faint).padding(.leading, 6).transition(.opacity)
             }
+            Spacer(minLength: 12)
             QuietButton(symbol: "arrow.uturn.backward", help: "Undo (⌘Z)", isEnabled: model.canUndo, action: model.undo)
             QuietButton(symbol: "arrow.uturn.forward", help: "Redo (⇧⌘Z)", isEnabled: model.canRedo, action: model.redo)
             QuietButton(symbol: model.compare == .none ? "eye" : "eye.fill", help: "Hold to see it without edits (Space)", hold: { model.compare($0 ? .sameCrop : .none) })
             QuietButton(symbol: "circle.lefthalf.filled", help: "Black or white background (B)", action: { withAnimation(Tune.background) { model.isBlack.toggle() } })
             QuietButton(symbol: "square.and.arrow.up", help: "Export (⌘E)")
         }
-        .padding(isBare ? 5 : 0)
-        .frame(height: isBare ? nil : Tune.topBar)
+        .padding(.leading, (model.isFullScreen ? Tune.panelInset + inset : Tune.pastLights) - inset)
+        .padding(.trailing, 8)
+        .frame(maxHeight: .infinity)
+        .contentShape(.rect)
+        .gesture(WindowDragGesture())
+        .background(alignment: .leading) {
+            // The window's own don't come out in a picture.
+            if Delegate.isRendering {
+                HStack(spacing: 9) { ForEach([0xFF5F57, 0xFEBC2E, 0x28C840] as [UInt32], id: \.self) { Circle().fill(Color($0)).frame(width: 14, height: 14) } }.padding(.leading, 12 - inset)
+            }
+        }
     }
 }
+
+// MARK: - The photo
 
 private struct Picture: View {
     let model: Model
     @State private var isStroking = false
-    @Environment(\.palette) private var palette
+    @State private var dragged = CGSize.zero
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { space in
             if let shown = model.shown {
-                let scale = min(space.size.width / CGFloat(shown.width), space.size.height / CGFloat(shown.height))
-                let size = CGSize(width: CGFloat(shown.width) * scale, height: CGFloat(shown.height) * scale)
-                Image(decorative: shown, scale: 1).resizable().interpolation(.high)
-                    .frame(width: size.width, height: size.height)
-                    .overlay { if model.layer?.tool == .crop, model.compare == .none { CropFrame() } }
-                    .overlay(alignment: .top) {
-                        if model.compare != .none {
-                            Text(model.compare == .original ? "Original" : "Without edits").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white)
-                                .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.55), in: .capsule).padding(12)
-                        }
+                let framing = framing(in: space.size, of: shown), frame = framing.frame(of: model.place)
+                ZStack {
+                    Image(decorative: shown, scale: 1).resizable().interpolation(.high)
+                        .frame(width: frame.width, height: frame.height)
+                        .overlay { if model.layer?.tool == .crop, model.compare == .none { CropFrame() } }
+                        .contentShape(.rect)
+                        .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                            if !isStroking {
+                                isStroking = true
+                                model.startStroke()
+                            }
+                            model.paint(CGPoint(x: drag.location.x / frame.width, y: drag.location.y / frame.height))
+                        }.onEnded { _ in isStroking = false }, isEnabled: model.isPainting)
+                        .position(x: frame.midX, y: frame.midY)
+                        .scaleEffect(model.give, anchor: UnitPoint(x: framing.clear.midX / space.size.width, y: framing.clear.midY / space.size.height))
+                    if model.compare != .none {
+                        Text(model.compare == .original ? "Original" : "Without edits").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white)
+                            .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.55), in: .capsule)
+                            .position(x: framing.clear.midX, y: max(frame.minY, framing.clear.minY) + 24)
                     }
-                    .contentShape(.rect)
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                        if !isStroking {
-                            isStroking = true
-                            model.startStroke()
-                        }
-                        model.paint(CGPoint(x: drag.location.x / size.width, y: drag.location.y / size.height))
-                    }.onEnded { _ in isStroking = false }, isEnabled: model.isPainting)
-                    .position(x: space.size.width / 2, y: space.size.height / 2)
+                }
+                .contentShape(.rect)
+                // Painting takes the drag; two fingers still move the photo then.
+                .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .global).onChanged { drag in
+                    model.pan(by: CGSize(width: drag.translation.width - dragged.width, height: drag.translation.height - dragged.height))
+                    dragged = drag.translation
+                }.onEnded { _ in dragged = .zero }, isEnabled: !model.isPainting)
+                .onChange(of: framing, initial: true) { model.framing = framing }
             }
         }
+        .clipped()
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.canvas = $0 }
+    }
+
+    /// The panels' sizes are known, so what they leave clear is too, before
+    /// they've even finished sliding in.
+    private func framing(in size: CGSize, of shown: CGImage) -> Framing {
+        var framing = Framing()
+        framing.canvas = CGRect(origin: .zero, size: size)
+        framing.photo = CGSize(width: shown.width, height: shown.height)
+        framing.actual = model.detail / displayScale
+        func room(_ top: CGFloat, _ left: CGFloat, _ bottom: CGFloat, _ right: CGFloat, _ margin: CGFloat) -> CGRect {
+            CGRect(x: left + margin, y: top + margin, width: max(size.width - left - right - margin * 2, 40), height: max(size.height - top - bottom - margin * 2, 40))
+        }
+        switch model.arrangement {
+        case .docked:
+            framing.open = room(0, 0, 0, 0, Tune.margin)
+            framing.clear = framing.open
+        case .floating:
+            let strip = Tune.strip - Tune.stripInset
+            framing.open = room(strip, 0, 0, 0, Tune.floatingMargin)
+            framing.clear = room(strip, model.showsLayers && !model.layers.isEmpty ? Tune.panelInset + Tune.layersWidth : 0,
+                                 Tune.panelInset + Tune.floatingTools, model.layer == nil ? 0 : Tune.panelInset + Tune.settingsWidth, Tune.floatingMargin)
+        }
+        return framing
     }
 }
 
@@ -474,9 +529,15 @@ private struct ToolButton: View {
         Window("Tsubomi", id: "tsubomi") {
             Board(model: model)
                 .frame(minWidth: 860, minHeight: 560)
+                // Empty: it's there for the room it makes around the traffic
+                // lights. In full screen it comes only with the menu bar.
+                .toolbar { ToolbarItem { Color.clear.frame(width: 1, height: 1) }.sharedBackgroundVisibility(.hidden) }
+                .toolbar(removing: .title)
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                .windowToolbarFullScreenVisibility(.onHover)
                 .onAppear { delegate.start(model) }
         }
-        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unifiedCompact)
         .defaultSize(Tune.window)
         .commands { Menus(model: model) }
     }
@@ -508,6 +569,11 @@ private struct Menus: Commands {
                 ForEach(Marks.allCases, id: \.self) { Text($0.rawValue) }
             }
             .pickerStyle(.inline)
+            Button("All in View", action: model.fit).keyboardShortcut("0")
+            Button("Actual Size") { model.toggleActual() }.keyboardShortcut("z", modifiers: [])
+            Button("Zoom In") { model.step(zoom: 1) }.keyboardShortcut("+")
+            Button("Zoom Out") { model.step(zoom: -1) }.keyboardShortcut("-")
+            Divider()
             Button(model.isBlack ? "White Background" : "Black Background") { withAnimation(Tune.background) { model.isBlack.toggle() } }.keyboardShortcut("b", modifiers: [])
             Button(model.showsLayers ? "Hide Layers" : "Show Layers") { withAnimation(Tune.open) { model.showsLayers.toggle() } }.keyboardShortcut("s", modifiers: [.command, .control])
             Button(model.isRaw ? "As if It Weren't RAW" : "As if It Were RAW") {
@@ -542,7 +608,12 @@ final class Delegate: NSObject, NSApplicationDelegate {
         self.model = model
         if let photo { model.open(photo) }
         model.render()
-        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { event in
+        for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { withAnimation(Tune.open) { model.isFullScreen = name == NSWindow.didEnterFullScreenNotification } }
+            }
+        }
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged, .magnify, .smartMagnify, .scrollWheel]) { event in
             switch event.type {
             case .flagsChanged:
                 withAnimation(Tune.hover) { model.showsNumbers = event.modifierFlags.contains(.command) }
@@ -550,10 +621,41 @@ final class Delegate: NSObject, NSApplicationDelegate {
             case .keyUp:
                 model.release(event)
                 return event
-            default:
+            case .keyDown:
                 return model.press(event) ? nil : event
+            default:
+                return self.zoom(event, model) ? nil : event
             }
         }
+    }
+
+    /// A pinch zooms and two fingers move the photo. A mouse has only its
+    /// wheel, so that zooms, and dragging moves; so does a pinch's worth of
+    /// scrolling with ⌘. `false` when it isn't over the photo's canvas.
+    private func zoom(_ event: NSEvent, _ model: Model) -> Bool {
+        guard let height = event.window?.contentView?.bounds.height else { return false }
+        let point = CGPoint(x: event.locationInWindow.x - model.canvas.minX, y: height - event.locationInWindow.y - model.canvas.minY)
+        guard model.framing.canvas.contains(point) else { return false }
+        switch event.type {
+        case .magnify:
+            model.zoom(by: log(max(1 + event.magnification, 0.1)), around: point)
+            if event.phase == .ended || event.phase == .cancelled { model.endZoom() }
+        case .smartMagnify:
+            model.toggleActual(at: point)
+        default:
+            if event.hasPreciseScrollingDeltas, !event.modifierFlags.contains(.command) {
+                model.pan(by: CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))
+            } else if event.hasPreciseScrollingDeltas {
+                model.zoom(by: event.scrollingDeltaY * 0.006, around: point)
+                if event.phase == .ended || event.momentumPhase == .ended { model.endZoom() }
+            } else {
+                // Away from you is closer, whichever way scrolling is set to go.
+                let turned = min(max(event.scrollingDeltaY, -3), 3) * (event.isDirectionInvertedFromDevice ? -1 : 1)
+                withAnimation(Tune.settle) { model.zoom(by: turned * Tune.wheelNotch, around: point) }
+                model.endZoom()
+            }
+        }
+        return true
     }
 
     private func render(into folder: URL) async {

@@ -43,9 +43,17 @@ They're built last, matched side by side with photos the author exports from Sna
 
 - Layers on the left, the open tool's settings on the right, the tools along the bottom, in the order the author drags them into. Few buttons, as in Koyomi.
 - **Docked**: the panels stand at the window's edges, parted from the photo by thin lines. **Floating**: the photo has the whole window and the panels are glass over it.
+- A thin strip along the top holds the traffic lights, the photo's name and the few buttons: solid and square when docked, glass when floating. The toolbar is as wide as the window in both.
+- The accent is ochre, a gold: `#D9A441` on black, `#8F6414` on white, where the lighter one couldn't be read.
 - The tools are marked with **kanji** (生 切 調 細 色 銀 陰 枠) or with **icons**, always beside their names.
 - The background is black or white, and the panels go with it.
 - Hold a key to see the photo without its edits, still cropped and turned; with Shift, the whole original.
+
+### Zooming
+
+- Pinching zooms around the pointer, and two fingers or a drag move the photo. A mouse's wheel zooms.
+- It catches, with a tap from the trackpad, where the photo is all in view and clear of the panels, where it's as large as the window takes, and at its real size. A little more push lets it go.
+- All in view is the smallest it gets. No part of the photo can be stuck under a panel or lost off screen.
 
 ## Settings
 
@@ -71,6 +79,9 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 | Space, `⇧`Space | While held: without edits, the original |
 | `B` | Black or white background |
 | `⌥⌘1` `⌥⌘2` | Docked, floating |
+| `⌘0` | All in view; again, as large as the window takes |
+| `Z` | The photo's real size, and back |
+| `⌘+` `⌘-` | Zoom in, out |
 | `⌘Z` `⇧⌘Z` | Undo, redo |
 | `⌘O` `⌘E` | Open, export |
 | Esc | Close the tool |

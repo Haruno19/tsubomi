@@ -4,7 +4,7 @@ Tsubomi is a small photo editor for macOS, with RAW support, following the same 
 
 ## Current priorities
 
-The window is sketched in `Sketches/`, and the author has chosen its two arrangements, docked and floating. Next is the app itself, once they say so. The films come last: they need the author's exports from Snapseed.
+The sketch in `Sketches/` is finished, and the app is being built from it. Where the two differ, `docs/plan.md` is right: the toolbar's width and the accent changed after the sketch. The films come last: they need the author's exports from Snapseed.
 
 ## Principles that shape every change
 

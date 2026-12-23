@@ -225,7 +225,20 @@ enum Marks: String, CaseIterable { case kanji = "Kanji", icons = "Icons" }
     /// While ⌘ is down the tools show their numbers.
     var showsNumbers = false
 
+    /// Set by the view that knows the room there is.
+    var framing = Framing()
+    /// Where the canvas is in the window.
+    var canvas = CGRect.zero
+    private(set) var place = Framing.Place.open
+    /// Smaller than all in view it only gives, as if on a spring.
+    private(set) var give: CGFloat = 1
+    /// How hard it's been pushed against a stop, or past the smallest size.
+    private var pressed = CGFloat.zero
+    var isFullScreen = false
+
     private(set) var name = "Made up"
+    /// How many of the file's pixels there are for each one worked on here.
+    private(set) var detail: CGFloat = 1
     private(set) var shown: CGImage?
     private var photo = Darkroom.madeUp()
     private let darkroom = Darkroom()
@@ -249,6 +262,8 @@ enum Marks: String, CaseIterable { case kanji = "Kanji", icons = "Icons" }
     func open(_ url: URL) {
         guard let image = Darkroom.read(url) else { return }
         photo = image
+        detail = max(1, Darkroom.longSide(of: url) / CGFloat(max(image.width, image.height)))
+        place = .open
         name = url.lastPathComponent
         layers = []
         selected = nil
@@ -433,6 +448,65 @@ enum Marks: String, CaseIterable { case kanji = "Kanji", icons = "Icons" }
         }
     }
 
+    // MARK: Zooming
+
+    /// How large it is beside its real pixels, unless it just fits.
+    var percent: Int? {
+        guard case .loose = place else { return nil }
+        return Int((framing.scale(of: place) / framing.actual * 100).rounded())
+    }
+
+    /// By a push rather than a factor, since each stop takes some of it: the
+    /// photo catches there, and a little more push lets it go.
+    func zoom(by push: CGFloat, around point: CGPoint) {
+        let from = framing.scale(of: place), stops = framing.stops
+        var push = push
+        if stops.contains(where: { Framing.isSame($0, from) }) {
+            pressed += push
+            if Framing.isSame(from, framing.least), pressed < 0 {
+                give = exp(-Tune.give * (1 - exp(pressed / 0.4)))
+                return
+            }
+            give = 1
+            guard abs(pressed) > Tune.stopHold else { return }
+            push = pressed - Tune.stopHold * (pressed < 0 ? -1 : 1)
+        }
+        pressed = 0
+        var to = min(max(from * exp(push), framing.least), framing.most)
+        let ahead = stops.filter { !Framing.isSame($0, from) && ($0 > from) == (push > 0) }
+        let next = push > 0 ? ahead.min() : ahead.max()
+        guard let next, push > 0 ? to >= next : to <= next else {
+            return place = framing.zoomed(place, to: to, around: point)
+        }
+        to = next
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        withAnimation(Tune.settle) { place = framing.zoomed(place, to: to, around: point) }
+    }
+
+    /// Fingers lifted: whatever was being pushed springs back.
+    func endZoom() {
+        pressed = 0
+        if give != 1 { withAnimation(Tune.letGo) { give = 1 } }
+    }
+
+    private var middle: CGPoint { CGPoint(x: framing.clear.midX, y: framing.clear.midY) }
+
+    func step(zoom by: CGFloat) {
+        withAnimation(Tune.open) { zoom(by: by * (Tune.zoomStep + Tune.stopHold), around: middle) }
+        endZoom()
+    }
+
+    /// All in view; asked again, as large as the window takes.
+    func fit() { withAnimation(Tune.open) { place = place == .clear ? .open : .clear } }
+
+    /// To the photo's own pixels, where the pointer is, and back.
+    func toggleActual(at point: CGPoint? = nil) {
+        let isActual = Framing.isSame(framing.scale(of: place), framing.actual)
+        withAnimation(Tune.open) { place = isActual ? .open : framing.zoomed(place, to: framing.actual, around: point ?? middle) }
+    }
+
+    func pan(by travel: CGSize) { place = framing.moved(place, by: travel) }
+
     // MARK: Looking
 
     func compare(_ compare: Compare) {
@@ -476,8 +550,14 @@ enum Marks: String, CaseIterable { case kanji = "Kanji", icons = "Icons" }
             open(tools[number - 1])
             return true
         }
-        if flags.subtracting(.shift) == .command, event.charactersIgnoringModifiers?.lowercased() == "z" {
-            if flags.contains(.shift) { redo() } else { undo() }
+        if flags.subtracting(.shift) == .command {
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "z": if flags.contains(.shift) { redo() } else { undo() }
+            case "+", "=": step(zoom: 1)
+            case "-": step(zoom: -1)
+            case "0": fit()
+            default: return false
+            }
             return true
         }
         guard flags.isDisjoint(with: [.command, .control]) else { return false }
@@ -500,6 +580,7 @@ enum Marks: String, CaseIterable { case kanji = "Kanji", icons = "Icons" }
             case " ": compare(flags.contains(.shift) ? .original : .sameCrop)
             case "b": withAnimation(Tune.background) { isBlack.toggle() }
             case "m": togglePainting()
+            case "z": toggleActual()
             case "x" where isPainting: isErasing.toggle()
             case "\u{1B}": if isPainting { togglePainting() } else { close() }
             default: return false
