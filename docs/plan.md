@@ -1,0 +1,93 @@
+# The plan
+
+What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snapseed on the Mac for one person's way of editing: the tools they use, without the ones they don't.
+
+## Tools
+
+| Tool | | What's in it |
+|---|---|---|
+| **Raw** | once, first | Exposure, highlight recovery, temperature, tint, noise reduction, sharpening. Only there for RAW files |
+| **Adjust** | layer | Brightness, contrast, saturation, ambiance, highlights, shadows, temperature |
+| **Details** | layer | Structure, sharpness |
+| **Colour** | layer | Colour grading: a tint each for shadows, midtones and highlights, and the balance between them |
+| **Film** | layer | A film and its strength; grain, with size, opacity and texture |
+| **Vignette** | layer | Strength, size |
+| **Crop** | once, after the layers | Crop, rotate, perspective |
+| **Frame** | once, last | A plain border with sharp corners, black or white, of any width |
+
+### Films
+
+Seven, with Snapseed's names, since that's how the author knows them:
+
+| | |
+|---|---|
+| KP1 | Kodak Portra 400 |
+| KP2 | Kodak Portra 160 |
+| KE1 | Kodak E200 |
+| FS1 | Fuji Superia 200 |
+| FS2 | Fuji Superia 800 |
+| FP1 | Fuji Pro 400h |
+| TC1 | Technicolor |
+
+A film sets only the colours. Choosing one turns grain on at its default settings, never at the film's own, and the grain is then adjusted by hand. Grain works without a film too.
+
+They're built last, matched side by side with photos the author exports from Snapseed at each film's lowest and highest strength.
+
+## Layers
+
+- Clicking a tool adds a layer; clicking a layer opens it again. There's no Apply: a change is there as soon as it's made, and undone with ⌘Z. A layer left with nothing changed goes away.
+- Raw comes first, Crop after the layers and Frame last, so a new crop never shifts anything else. The layers in between can be dragged into another order.
+- A mask, painted with a brush, says where a layer applies.
+
+## Window
+
+- Layers on the left, the open tool's settings on the right, the tools along the bottom, in the order the author drags them into. Few buttons, as in Koyomi.
+- **Docked**: the panels stand at the window's edges, parted from the photo by thin lines. **Floating**: the photo has the whole window and the panels are glass over it.
+- The tools are marked with **kanji** (生 切 調 細 色 銀 陰 枠) or with **icons**, always beside their names.
+- The background is black or white, and the panels go with it.
+- Hold a key to see the photo without its edits, still cropped and turned; with Shift, the whole original.
+
+## Settings
+
+In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place in the menu bar or the window:
+
+| | | Changed from |
+|---|---|---|
+| Panels | docked or floating | View menu |
+| Tool marks | kanji or icons, kanji unless changed | View menu |
+| Background | black or white | View menu, `B`, the button over the photo |
+| Tools | their order | Dragging them |
+
+## Keyboard
+
+| Key | |
+|---|---|
+| `⌘1` … `⌘8` | The tools, as arranged in the toolbar |
+| `↑` `↓` | The setting before, the one after |
+| `←` `→` | Less, more; with Shift, ten times as much |
+| `⌥↑` `⌥↓` | The layer above, the one below |
+| `M` | Paint the layer's mask |
+| `⌫` | Delete the layer |
+| Space, `⇧`Space | While held: without edits, the original |
+| `B` | Black or white background |
+| `⌥⌘1` `⌥⌘2` | Docked, floating |
+| `⌘Z` `⇧⌘Z` | Undo, redo |
+| `⌘O` `⌘E` | Open, export |
+| Esc | Close the tool |
+
+Raw keeps its number when the photo isn't RAW, so the others never move.
+
+## Files
+
+- Photos stay in their folders, external drives included. There's no library.
+- Edits are saved in a small text file beside the photo (`IMG_1234.jpg.tsubomi`), and are there when it's opened again.
+- Export to JPEG and PNG.
+- RAW is read by macOS. The author's camera is a Panasonic Lumix LX5, which macOS 27.2 lists as supported.
+
+## Later
+
+- Curves.
+
+## Left out
+
+Looks, a photo library, a command-line client, healing, text, double exposure, portrait tools, and the drama, glow, noir and black-and-white filters.
