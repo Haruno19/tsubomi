@@ -1,0 +1,138 @@
+import CoreGraphics
+import Foundation
+
+/// A touch of the brush, from press to release.
+public struct Stroke: Equatable, Sendable {
+    /// From 0 to 1, from the photo's top left.
+    public var points: [CGPoint]
+    /// Of the photo's long side.
+    public var radius: Double
+    /// All from 0 to 1.
+    public var softness: Double
+    public var strength: Double
+    public var isErasing: Bool
+
+    public init(points: [CGPoint] = [], radius: Double, softness: Double, strength: Double, isErasing: Bool) {
+        self.points = points
+        self.radius = radius
+        self.softness = softness
+        self.strength = strength
+        self.isErasing = isErasing
+    }
+}
+
+/// One use of a tool, with everything it's set to.
+public struct Layer: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let tool: Tool
+    /// Only what isn't at rest.
+    public internal(set) var values: [Dial: Double] = [:]
+    /// Of `tool.choices`.
+    public var choice = 0
+    /// Which colour, by the direction from the middle, and how much of it.
+    public private(set) var tints: [Zone: CGPoint] = [:]
+    /// Where it applies; everywhere when empty.
+    public var mask: [Stroke] = []
+    public var crop = Crop()
+
+    public init(_ tool: Tool, _ values: [Dial: Double] = [:], choice: Int = 0) {
+        id = UUID()
+        self.tool = tool
+        self.values = values
+        self.choice = choice
+    }
+
+    public subscript(dial: Dial) -> Double { values[dial] ?? dial.rest }
+
+    /// `rest` is the photo's own, where it has one.
+    public mutating func set(_ dial: Dial, to value: Double, rest: Double? = nil) {
+        let value = dial.settled(value)
+        values[dial] = value == dial.settled(rest ?? dial.rest) ? nil : value
+    }
+
+    public mutating func reset(_ dial: Dial) { values[dial] = nil }
+
+    public subscript(zone: Zone) -> CGPoint {
+        get { tints[zone] ?? .zero }
+        set { tints[zone] = newValue == .zero ? nil : newValue }
+    }
+
+    /// From -1 to 1, or from 0.
+    public func amount(_ dial: Dial) -> Double { self[dial] / 100 }
+
+    public var ratio: Crop.Ratio { Crop.Ratio(rawValue: choice) ?? .free }
+
+    /// It was opened and nothing was done with it. A mask alone counts, or it
+    /// would go away while its layer is still being thought about.
+    public var isUntouched: Bool { values.isEmpty && choice == 0 && tints.isEmpty && mask.isEmpty && crop == Crop() }
+
+    /// What it does, in the few words there's room for.
+    public var summary: String {
+        var words: [String] = []
+        if tool == .crop {
+            if ratio != .free { words.append(crop.isSideways ? ratio.sidewaysName : ratio.name) } else if crop.rect != Crop.whole { words.append("Free") }
+            if crop.turns != 0 { words.append("Turned \(crop.turns == 3 ? "\u{2212}90" : "\(crop.turns * 90)")°") }
+        } else if choice > 0 {
+            words.append(tool.choices[choice])
+        }
+        words += Zone.allCases.filter { tints[$0] != nil }.map(\.name)
+        for case .dial(let dial) in tool.items where values[dial] != nil {
+            words.append("\(dial.name) \(dial.text(self[dial]))")
+        }
+        return words.joined(separator: ", ")
+    }
+}
+
+/// Everything done to a photo, in the order it's done.
+public struct Edits: Equatable, Sendable {
+    public private(set) var layers: [Layer]
+
+    public init(_ layers: [Layer] = []) {
+        self.layers = []
+        // One by one, so that whatever order they come in they end in theirs.
+        for layer in layers where layer.tool.isLayer || !self.layers.contains(where: { $0.tool == layer.tool }) { insert(layer) }
+    }
+
+    public subscript(id: Layer.ID?) -> Layer? {
+        get { layers.first { $0.id == id } }
+        set {
+            guard let newValue, let index = layers.firstIndex(where: { $0.id == id }) else { return }
+            layers[index] = newValue
+        }
+    }
+
+    public subscript(tool: Tool) -> Layer? { layers.first { $0.tool == tool } }
+
+    /// Without the layers that do nothing.
+    public var kept: Edits {
+        var kept = self
+        kept.layers.removeAll(where: \.isUntouched)
+        return kept
+    }
+
+    /// The layer to open for a tool: the one there is if there can be only
+    /// one, or a new one over the others.
+    public mutating func layer(for tool: Tool) -> Layer.ID {
+        if !tool.isLayer, let existing = self[tool] { return existing.id }
+        let new = Layer(tool)
+        insert(new)
+        return new.id
+    }
+
+    private mutating func insert(_ layer: Layer) {
+        layers.insert(layer, at: layers.firstIndex { $0.tool.place > layer.tool.place } ?? layers.endIndex)
+    }
+
+    public mutating func remove(_ id: Layer.ID) { layers.removeAll { $0.id == id } }
+
+    /// Whether it can go that many places later: only among the layers.
+    public func canMove(_ id: Layer.ID, by steps: Int) -> Bool {
+        guard let index = layers.firstIndex(where: { $0.id == id }), layers.indices.contains(index + steps) else { return false }
+        return layers[index].tool.isLayer && layers[index + steps].tool.isLayer
+    }
+
+    public mutating func move(_ id: Layer.ID, by steps: Int) {
+        guard canMove(id, by: steps), let index = layers.firstIndex(where: { $0.id == id }) else { return }
+        layers.insert(layers.remove(at: index), at: index + steps)
+    }
+}
