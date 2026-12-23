@@ -22,6 +22,7 @@ struct LayersView: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.layersFrame = $0 }
     }
 }
 

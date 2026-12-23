@@ -52,8 +52,14 @@ extension UTType {
     private(set) var isAsking = false
     private(set) var notice: Notice?
 
-    /// Where the settings are in the window, for two fingers over them.
+    /// Where the panels are in the window.
     @ObservationIgnored var settingsFrame = CGRect.zero
+    @ObservationIgnored var layersFrame = CGRect.zero
+    /// For a point on the photo's canvas, which goes on behind them when they float.
+    func isUnderPanel(_ point: CGPoint) -> Bool {
+        let point = CGPoint(x: loupe.canvas.minX + point.x, y: loupe.canvas.minY + point.y)
+        return outline.open != nil && settingsFrame.contains(point) || showsLayers && outline.hasLayers && layersFrame.contains(point)
+    }
 
     let loupe = Loupe()
     let tint = ScreenTint()

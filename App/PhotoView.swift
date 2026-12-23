@@ -12,7 +12,8 @@ struct PhotoView: View {
     let panels: Config.Panels
     @State private var isStroking = false
     @State private var dragged = CGSize.zero
-    /// Where the brush is, in the photo as it's shown.
+    /// Where the pointer is while painting, on the canvas and not on the
+    /// photo, which can be moved under it.
     @State private var brush: CGPoint?
     @Environment(\.displayScale) private var displayScale
 
@@ -26,15 +27,15 @@ struct PhotoView: View {
                 ZStack {
                     picture(print, frame.size)
                         .overlay { if model.isWhole { CropFrame(model: model) } }
-                        .overlay { if model.isPainting, let brush { ring.position(brush) } }
                         .contentShape(.rect)
-                        .gesture(paint(on: frame.size), isEnabled: model.isPainting)
-                        .onContinuousHover { phase in
-                            if case .active(let point) = phase, model.isPainting { brush = point } else { brush = nil }
-                        }
+                        .gesture(paint(on: frame), isEnabled: model.isPainting)
                         .pointerVisibility(model.isPainting ? .hidden : .automatic)
                         .position(x: frame.midX, y: frame.midY)
                         .scaleEffect(loupe.give, anchor: UnitPoint(x: framing.clear.midX / space.size.width, y: framing.clear.midY / space.size.height))
+                    if model.isPainting {
+                        Pointer { brush = $0 }
+                        if let brush, frame.contains(brush), !model.isUnderPanel(brush) { ring.position(brush) }
+                    }
                     if model.look != .edited {
                         Text(model.look == .original ? "Original" : "Without edits").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white)
                             .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.55), in: .capsule)
@@ -76,14 +77,14 @@ struct PhotoView: View {
         }.onEnded { _ in dragged = .zero }
     }
 
-    private func paint(on size: CGSize) -> some Gesture {
+    private func paint(on frame: CGRect) -> some Gesture {
         DragGesture(minimumDistance: 0).onChanged { drag in
             if !isStroking {
                 isStroking = true
-                model.startStroke(side: max(size.width, size.height))
+                model.startStroke(side: max(frame.width, frame.height))
             }
-            brush = drag.location
-            model.paint(CGPoint(x: drag.location.x / size.width, y: drag.location.y / size.height))
+            brush = CGPoint(x: frame.minX + drag.location.x, y: frame.minY + drag.location.y)
+            model.paint(CGPoint(x: drag.location.x / frame.width, y: drag.location.y / frame.height))
         }.onEnded { _ in isStroking = false }
     }
 
@@ -156,6 +157,42 @@ private struct Picture: NSViewRepresentable {
         required init?(coder: NSCoder) { nil }
         /// The gestures are SwiftUI's.
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}
+
+/// Says where the pointer is over it. SwiftUI's own hover goes quiet while the
+/// pointer is hidden, as it is over the photo when painting.
+private struct Pointer: NSViewRepresentable {
+    let moved: (CGPoint?) -> Void
+
+    func makeNSView(context: Context) -> Reader { Reader() }
+    func updateNSView(_ reader: Reader, context: Context) { reader.moved = moved }
+
+    final class Reader: NSView {
+        var moved: (CGPoint?) -> Void = { _ in }
+
+        init() {
+            super.init(frame: .zero)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        }
+
+        required init?(coder: NSCoder) { nil }
+        override var isFlipped: Bool { true }
+        /// The gestures are SwiftUI's.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        /// Painting begins with a key, too, with the pointer there already.
+        override func viewDidMoveToWindow() {
+            guard let window else { return }
+            Task {
+                let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+                moved(bounds.contains(point) ? point : nil)
+            }
+        }
+
+        override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+        override func mouseMoved(with event: NSEvent) { moved(convert(event.locationInWindow, from: nil)) }
+        override func mouseExited(with event: NSEvent) { moved(nil) }
     }
 }
 
