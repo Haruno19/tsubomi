@@ -3,7 +3,7 @@
 //
 //     swiftc -O Films/match.swift -o /tmp/match
 //     /tmp/match chart Films/chart.png
-//     /tmp/match film KP1 before.heic after.heic [chart.png chart-after.heic …] > KP1.cube
+//     /tmp/match film KP1 Films/chart.png chart-with-kp1.jpg [photo.heic photo-with-kp1.heic …] > KP1.cube
 //
 // The pictures of a pair must be the same size, and the film's own grain off.
 // A film is only known for the colors in the pictures; beyond them it's

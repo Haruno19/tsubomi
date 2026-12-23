@@ -46,8 +46,8 @@ struct ImagingTests {
         }
     }
 
-    /// Five colors, and what Snapseed made of them in the photos the films
-    /// were matched to: dark, teal, clay, wood and wall.
+    /// Teal, clay, wood and wall, and what Snapseed made of them in a photo.
+    /// The films were matched to a chart, so this is something they weren't shown.
     @Test(arguments: [
         (Film.kp1, [[45, 99, 92], [132, 42, 4], [195, 180, 170], [203, 194, 189]]), (.kp2, [[70, 104, 82], [124, 56, 2], [201, 190, 170], [212, 208, 195]]),
         (.ke1, [[73, 100, 99], [143, 29, 1], [206, 193, 179], [217, 212, 204]]), (.fs1, [[46, 82, 81], [130, 40, 5], [206, 187, 179], [220, 210, 206]]),
@@ -60,7 +60,7 @@ struct ImagingTests {
         // Read back the same way, so only the film is between them.
         let wanted = try Pixels(Samples.write(Samples.stripes(filmed), "wanted.png", in: Samples.folder())), start = try Pixels(photo.url)
         for x in [0.125, 0.375, 0.625, 0.875] {
-            #expect(Pixels.far(whole[x, 0.5], wanted[x, 0.5]) <= 3, "\(film) at \(x)")
+            #expect(Pixels.far(whole[x, 0.5], wanted[x, 0.5]) <= 4, "\(film) at \(x)")
             #expect(Pixels.far(none[x, 0.5], start[x, 0.5]) <= 1)
             let middle = zip(start[x, 0.5], wanted[x, 0.5]).map { (Double($0) + Double($1)) / 2 }
             #expect(zip(half[x, 0.5], middle).allSatisfy { abs(Double($0) - $1) <= 3 }, "\(film) half way at \(x)")
