@@ -455,7 +455,7 @@ import UniformTypeIdentifiers
             note(focus)
             set(dial, to: value(of: dial) + sign * dial.step * (isBig ? Tune.bigStep : 1))
         case .tint(let zone):
-            // The colour goes round; with Shift, further from the middle.
+            // The color goes round; with Shift, further from the middle.
             note(focus)
             change { layer in
                 let point = layer[zone]

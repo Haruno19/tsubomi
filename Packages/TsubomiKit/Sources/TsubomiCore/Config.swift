@@ -36,7 +36,7 @@ extension Config: Decodable {
         try read(.background, into: &background)
         if let names = try container.decodeIfPresent([String].self, forKey: .tools) {
             let named: [Tool] = try names.map { name in
-                try choice(name) { DecodingError.dataCorruptedError(forKey: .tools, in: container, debugDescription: $0) }
+                try choice(Tool.current(name)) { DecodingError.dataCorruptedError(forKey: .tools, in: container, debugDescription: $0) }
             }
             tools = (named + Tool.allCases).reduce(into: []) { tools, tool in
                 if !tools.contains(tool) { tools.append(tool) }
@@ -174,8 +174,8 @@ public struct ConfigHome: Sendable {
           // Behind the photo: "black" or "white".
           background: "black",
 
-          // The toolbar, in order: the first is ⌘1.
-          tools: ["raw", "crop", "adjust", "details", "colour", "film", "vignette", "frame"],
+          // The toolbar, in order: the first one there is ⌘1.
+          tools: ["raw", "crop", "adjust", "details", "color", "film", "vignette", "frame"],
         }
 
         """

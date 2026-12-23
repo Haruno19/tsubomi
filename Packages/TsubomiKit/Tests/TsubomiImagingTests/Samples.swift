@@ -25,7 +25,7 @@ enum Samples {
         return canvas.makeImage()!
     }
 
-    /// One colour next to the other, from the left.
+    /// One color next to the other, from the left.
     static func stripes(_ colors: [[Int]]) -> CGImage {
         let canvas = CGContext(data: nil, width: colors.count * 100, height: 100, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
@@ -97,7 +97,7 @@ enum Samples {
     }
 }
 
-/// A picture's colours, to ask for by place.
+/// A picture's colors, to ask for by place.
 struct Pixels {
     let width: Int, height: Int
     private let bytes: [UInt8]

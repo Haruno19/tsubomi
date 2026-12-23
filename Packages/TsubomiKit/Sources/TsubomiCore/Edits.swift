@@ -29,7 +29,7 @@ public struct Layer: Identifiable, Equatable, Sendable {
     public internal(set) var values: [Dial: Double] = [:]
     /// Of `tool.choices`.
     public var choice = 0
-    /// Which colour, by the direction from the middle, and how much of it.
+    /// Which color, by the direction from the middle, and how much of it.
     public private(set) var tints: [Zone: CGPoint] = [:]
     /// Where it applies; everywhere when empty.
     public var mask: [Stroke] = []

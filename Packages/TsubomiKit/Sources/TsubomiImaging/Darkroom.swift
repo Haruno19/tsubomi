@@ -133,7 +133,7 @@ public actor Darkroom {
             case .raw: break
             case .crop: if request.painting == nil { image = crop(image, layer, isCut: !request.isCropping) }
             case .frame: if request.painting == nil, !request.isCropping, request.look == .edited { image = frame(image, layer) }
-            case .adjust, .details, .colour, .film, .vignette: if request.look == .edited { image = apply(layer, to: image, showsMask: layer.id == request.painting) }
+            case .adjust, .details, .color, .film, .vignette: if request.look == .edited { image = apply(layer, to: image, showsMask: layer.id == request.painting) }
             }
         }
         return image
@@ -215,7 +215,7 @@ public actor Darkroom {
         let image = try finish(source(photo, request, side: nil), request)
         let file = CGImageSourceCreateWithURL(photo.url as CFURL, nil)
         var properties = file.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] } ?? [:]
-        // In the photo's own colours, so what wasn't touched comes out the
+        // In the photo's own colors, so what wasn't touched comes out the
         // same. RAW has none; Display P3 holds what the camera saw.
         var space = CGColorSpace(name: CGColorSpace.displayP3)!
         if !photo.isRaw, let own = file.flatMap({ CGImageSourceCreateImageAtIndex($0, 0, nil) })?.colorSpace, own.model == .rgb, own.supportsOutput { space = own }

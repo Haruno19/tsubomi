@@ -12,7 +12,7 @@ struct EditsFileTests {
 
     /// Everything there is to save.
     private var full: Edits {
-        var raw = Layer(.raw), adjust = Layer(.adjust), colour = Layer(.colour), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3)
+        var raw = Layer(.raw), adjust = Layer(.adjust), color = Layer(.color), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3)
         // At the usual rest, but the file's own is another.
         raw.set(.kelvin, to: 5500, rest: 4830)
         raw.set(.exposure, to: -0.35)
@@ -20,16 +20,16 @@ struct EditsFileTests {
         raw.set(.recovery, to: 100)
         adjust.set(.contrast, to: 12)
         adjust.mask = [Stroke(points: [CGPoint(x: 0.25, y: 0.5), CGPoint(x: 0.3333, y: 0.1)], radius: 0.05, softness: 0.5, strength: 1, isErasing: false)]
-        colour[.shadows] = CGPoint(x: -0.25, y: 0.5)
+        color[.shadows] = CGPoint(x: -0.25, y: 0.5)
         crop.crop.turns = 1
         crop.crop.rect = CGRect(x: 0.1, y: 0, width: 1 / 3, height: 1)
         frame.set(.width, to: 14)
-        return Edits([raw, adjust, colour, crop, frame])
+        return Edits([raw, adjust, color, film, crop, frame])
     }
 
     @Test func comesBackAsItWas() throws {
         let edits = full, back = try EditsFile.decode(EditsFile.encode(edits), named: "a")
-        #expect(back.layers.count == 5)
+        #expect(back.layers.count == 6)
         for (a, b) in zip(edits.layers, back.layers) {
             #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop)
         }
@@ -41,10 +41,16 @@ struct EditsFileTests {
         try await file.save(full, for: photo)
         let saved = photo.deletingLastPathComponent().appending(path: "IMG_1234.jpg.tsubomi")
         #expect(FileManager.default.fileExists(atPath: saved.path))
-        #expect(try await file.load(for: photo).layers.count == 5)
+        #expect(try await file.load(for: photo).layers.count == 6)
         // Opened and not touched is no edit.
         try await file.save(Edits([Layer(.adjust)]), for: photo)
         #expect(!FileManager.default.fileExists(atPath: saved.path))
+    }
+
+    /// It was British at first.
+    @Test func colorByItsOldName() throws {
+        #expect(try EditsFile.decode(Data(#"{"version": 1, "layers": [{"tool": "colour", "values": {"balance": 5}}]}"#.utf8), named: "a").layers.map(\.tool) == [.color])
+        #expect(try Config(text: #"{ tools: ["colour", "film"] }"#).tools.prefix(3) == [.color, .film, .raw])
     }
 
     @Test func whatItCantReadIsAnError() {
@@ -61,7 +67,7 @@ struct ConfigTests {
 
     @Test func toolsAreAlwaysAllThere() throws {
         let config = try Config(text: #"{ tools: ["film", "crop", "film"] }"#)
-        #expect(config.tools == [.film, .crop, .raw, .adjust, .details, .colour, .vignette, .frame])
+        #expect(config.tools == [.film, .crop, .raw, .adjust, .details, .color, .vignette, .frame])
     }
 
     @Test func aMistakeSaysWhatTheNamesAre() {

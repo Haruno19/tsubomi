@@ -96,7 +96,7 @@ extension Tool {
         case .crop: "crop.rotate"
         case .adjust: "slider.horizontal.3"
         case .details: "triangle.lefthalf.filled"
-        case .colour: "paintpalette"
+        case .color: "paintpalette"
         case .film: "film"
         case .vignette: "smallcircle.filled.circle"
         case .frame: "square.inset.filled"

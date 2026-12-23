@@ -1,6 +1,6 @@
 # Tsubomi
 
-蕾, *a bud*. A small, native photo editor for macOS, with RAW support: Adjust, Details, Colour, Film, Vignette, Crop and Frame, in layers that stay editable, and nothing else.
+蕾, *a bud*. A small, native photo editor for macOS, with RAW support: Adjust, Details, Color, Film, Vignette, Crop and Frame, in layers that stay editable, and nothing else.
 
 - **Your photos stay as they are.** Edits are kept in a small text file beside the photo, `IMG_1234.jpg.tsubomi`, and the photo's own file is never written to. Export makes a new JPEG or PNG.
 - **Nothing waits.** Every change shows at once, whatever the photo's size.

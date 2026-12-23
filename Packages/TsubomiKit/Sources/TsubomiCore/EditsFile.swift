@@ -95,7 +95,7 @@ public actor EditsFile {
         }
 
         func layer() throws -> Layer {
-            guard let tool = Tool(rawValue: tool) else { throw Unknown() }
+            guard let tool = Tool(rawValue: Tool.current(tool)) else { throw Unknown() }
             var layer = Layer(tool)
             if let choice {
                 guard let index = tool.choices.firstIndex(of: choice) else { throw Unknown() }

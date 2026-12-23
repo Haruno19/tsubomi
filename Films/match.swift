@@ -1,4 +1,4 @@
-// Works out what a film does to colours, from photos exported without it and
+// Works out what a film does to colors, from photos exported without it and
 // with it at its strongest, and writes it as a .cube file for the app.
 //
 //     swiftc -O Films/match.swift -o /tmp/match
@@ -6,25 +6,25 @@
 //     /tmp/match film KP1 before.heic after.heic [chart.png chart-after.heic …] > KP1.cube
 //
 // The pictures of a pair must be the same size, and the film's own grain off.
-// A film is only known for the colours in the pictures; beyond them it's
+// A film is only known for the colors in the pictures; beyond them it's
 // carried on from its nearest ones, which is a guess. That's what the chart is
 // for: it has all of them.
 import CoreGraphics
 import Foundation
 import ImageIO
 
-typealias Colour = SIMD3<Double>
+typealias Color = SIMD3<Double>
 
 /// Steps of red, green and blue in the file. Twice as many come no closer.
 let side = 17
-/// How far a colour may be from its neighbours, in levels, for its square of
+/// How far a color may be from its neighbours, in levels, for its square of
 /// 4 by 4 pixels to count: at an edge the two pictures don't line up well enough.
 let flat = 5.0
 /// How stiff the film is, and how much it would rather be plain. Both only
-/// matter where there are no colours to go by.
+/// matter where there are no colors to go by.
 let bend = 0.01, pull = 0.001
 
-struct Sample { var before: Colour, after: Colour, weight: Double }
+struct Sample { var before: Color, after: Color, weight: Double }
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -46,20 +46,20 @@ struct Picture {
     }
 }
 
-/// One for each colour there is, whatever part of the picture it fills.
+/// One for each color there is, whatever part of the picture it fills.
 func samples(_ before: Picture, _ after: Picture) -> [Sample] {
     var cells: [Int: Sample] = [:]
     before.bytes.withUnsafeBufferPointer { p in
         after.bytes.withUnsafeBufferPointer { q in
             for top in stride(from: 0, to: before.height - 3, by: 4) {
                 for left in stride(from: 0, to: before.width - 3, by: 4) {
-                    var a = Colour.zero, squares = Colour.zero, b = Colour.zero
+                    var a = Color.zero, squares = Color.zero, b = Color.zero
                     for y in top..<(top + 4) {
                         for x in left..<(left + 4) {
-                            let k = (y * before.width + x) * 4, v = Colour(Double(p[k]), Double(p[k + 1]), Double(p[k + 2]))
+                            let k = (y * before.width + x) * 4, v = Color(Double(p[k]), Double(p[k + 1]), Double(p[k + 2]))
                             a += v
                             squares += v * v
-                            b += Colour(Double(q[k]), Double(q[k + 1]), Double(q[k + 2]))
+                            b += Color(Double(q[k]), Double(q[k + 1]), Double(q[k + 2]))
                         }
                     }
                     a /= 16
@@ -81,9 +81,9 @@ func samples(_ before: Picture, _ after: Picture) -> [Sample] {
 
 // MARK: Fitting
 
-/// Every colour mixed the same way: what's left once a film has no curves.
-func plain(_ samples: [Sample]) -> (Colour) -> Colour {
-    func terms(_ c: Colour) -> [Double] { [1, c.x, c.y, c.z] }
+/// Every color mixed the same way: what's left once a film has no curves.
+func plain(_ samples: [Sample]) -> (Color) -> Color {
+    func terms(_ c: Color) -> [Double] { [1, c.x, c.y, c.z] }
     var rows = [[Double]](repeating: [Double](repeating: 0, count: 7), count: 4)
     for sample in samples {
         let t = terms(sample.before)
@@ -101,16 +101,16 @@ func plain(_ samples: [Sample]) -> (Colour) -> Colour {
             for j in 0..<7 { rows[k][j] -= part * rows[i][j] }
         }
     }
-    return { c in zip(terms(c), rows).reduce(.zero) { $0 + Colour($1.1[4], $1.1[5], $1.1[6]) * $1.0 } }
+    return { c in zip(terms(c), rows).reduce(.zero) { $0 + Color($1.1[4], $1.1[5], $1.1[6]) * $1.0 } }
 }
 
 let count = side * side * side
-func colour(at index: Int) -> Colour { Colour(Double(index % side), Double(index / side % side), Double(index / side / side)) / Double(side - 1) }
+func color(at index: Int) -> Color { Color(Double(index % side), Double(index / side % side), Double(index / side / side)) / Double(side - 1) }
 
-/// The eight steps around a colour, and how much of each it is.
-func corners(_ c: Colour) -> [(index: Int, part: Double)] {
+/// The eight steps around a color, and how much of each it is.
+func corners(_ c: Color) -> [(index: Int, part: Double)] {
     let p = c.clamped(lowerBound: .zero, upperBound: .one) * Double(side - 1)
-    let low = p.rounded(.down).clamped(lowerBound: .zero, upperBound: Colour(repeating: Double(side - 2))), f = p - low
+    let low = p.rounded(.down).clamped(lowerBound: .zero, upperBound: Color(repeating: Double(side - 2))), f = p - low
     return (0..<8).map { k in
         let (a, b, c) = (k & 1, k >> 1 & 1, k >> 2)
         let part = (a == 1 ? f.x : 1 - f.x) * (b == 1 ? f.y : 1 - f.y) * (c == 1 ? f.z : 1 - f.z)
@@ -118,19 +118,19 @@ func corners(_ c: Colour) -> [(index: Int, part: Double)] {
     }
 }
 
-func look(up c: Colour, in cube: [Colour]) -> Colour { corners(c).reduce(.zero) { $0 + cube[$1.index] * $1.part } }
+func look(up c: Color, in cube: [Color]) -> Color { corners(c).reduce(.zero) { $0 + cube[$1.index] * $1.part } }
 
 /// The plain film, and over it the smoothest cube that makes up for what it
 /// misses, by conjugate gradients.
-func fit(_ samples: [Sample]) -> [Colour] {
+func fit(_ samples: [Sample]) -> [Color] {
     let base = plain(samples), places = samples.map { corners($0.before) }
     let each = samples.reduce(0) { $0 + $1.weight } / Double(count), bend = bend * each, pull = pull * each
     let steps = [1, side, side * side]
 
-    func apply(_ cube: [Colour]) -> [Colour] {
+    func apply(_ cube: [Color]) -> [Color] {
         var out = cube.map { $0 * pull }
         for (sample, place) in zip(samples, places) {
-            let seen = place.reduce(Colour.zero) { $0 + cube[$1.index] * $1.part } * sample.weight
+            let seen = place.reduce(Color.zero) { $0 + cube[$1.index] * $1.part } * sample.weight
             for (index, part) in place { out[index] += seen * part }
         }
         for step in steps {
@@ -152,10 +152,10 @@ func fit(_ samples: [Sample]) -> [Colour] {
         }
         return out
     }
-    func dot(_ a: [Colour], _ b: [Colour]) -> Colour { zip(a, b).reduce(.zero) { $0 + $1.0 * $1.1 } }
-    func over(_ a: Colour, _ b: Colour) -> Colour { a / pointwiseMax(b, Colour(repeating: 1e-300)) }
+    func dot(_ a: [Color], _ b: [Color]) -> Color { zip(a, b).reduce(.zero) { $0 + $1.0 * $1.1 } }
+    func over(_ a: Color, _ b: Color) -> Color { a / pointwiseMax(b, Color(repeating: 1e-300)) }
 
-    var cube = [Colour](repeating: .zero, count: count), left = cube
+    var cube = [Color](repeating: .zero, count: count), left = cube
     for (sample, place) in zip(samples, places) {
         let missed = (sample.after - base(sample.before)) * sample.weight
         for (index, part) in place { left[index] += missed * part }
@@ -172,11 +172,11 @@ func fit(_ samples: [Sample]) -> [Colour] {
         for i in 0..<count { way[i] = left[i] + way[i] * keep }
         size = next
     }
-    return cube.indices.map { (base(colour(at: $0)) + cube[$0]).clamped(lowerBound: .zero, upperBound: .one) }
+    return cube.indices.map { (base(color(at: $0)) + cube[$0]).clamped(lowerBound: .zero, upperBound: .one) }
 }
 
 /// In levels of 255.
-func distance(_ samples: [Sample], _ film: (Colour) -> Colour) -> Double {
+func distance(_ samples: [Sample], _ film: (Color) -> Color) -> Double {
     let sum = samples.reduce(0) { let d = (film($1.before) - $1.after) * 255; return $0 + (d * d).sum() / 3 * $1.weight }
     return (sum / samples.reduce(0) { $0 + $1.weight }).squareRoot()
 }
@@ -184,7 +184,7 @@ func distance(_ samples: [Sample], _ film: (Colour) -> Colour) -> Double {
 // MARK: Chart
 
 /// Every step of the cube as a square of its own, on a picture the size of a
-/// phone's. Neighbours are near in colour, so compression has little to do.
+/// phone's. Neighbours are near in color, so compression has little to do.
 func chart(to path: String) {
     let square = 48, columns = 84, width = square * columns, height = 3024
     var bytes = [UInt8](repeating: 128, count: width * height * 4)
@@ -217,10 +217,10 @@ case "film" where arguments.count >= 4 && arguments.count % 2 == 0:
         return samples(pictures[i], pictures[i + 1])
     }
     let cube = fit(all)
-    // One colour in five is kept aside, to see how well the others tell it.
+    // One color in five is kept aside, to see how well the others tell it.
     let told = fit(all.enumerated().filter { $0.offset % 5 != 0 }.map(\.element)), aside = all.enumerated().filter { $0.offset % 5 == 0 }.map(\.element)
     let report = [distance(all) { $0 }, distance(all) { look(up: $0, in: cube) }, distance(aside) { look(up: $0, in: told) }].map { String(format: "%.2f", $0) }
-    FileHandle.standardError.write(Data("\(arguments[1]): \(all.count) colours, \(report[0]) levels from the original; off by \(report[1]), by \(report[2]) for colours it wasn't shown\n".utf8))
+    FileHandle.standardError.write(Data("\(arguments[1]): \(all.count) colors, \(report[0]) levels from the original; off by \(report[1]), by \(report[2]) for colors it wasn't shown\n".utf8))
     print("TITLE \"\(arguments[1])\"\nLUT_3D_SIZE \(side)")
     for c in cube { print([c.x, c.y, c.z].map { String(format: "%.4f", $0) }.joined(separator: " ")) }
 default:

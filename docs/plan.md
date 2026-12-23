@@ -9,7 +9,7 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 | **Raw** | once, first | Exposure, highlight recovery, temperature, tint, noise reduction, sharpening. Only there for RAW files |
 | **Adjust** | layer | Brightness, contrast, saturation, ambiance, highlights, shadows, temperature |
 | **Details** | layer | Structure, sharpness |
-| **Colour** | layer | Colour grading: a tint each for shadows, midtones and highlights, and the balance between them |
+| **Color** | layer | Color grading: a tint each for shadows, midtones and highlights, and the balance between them |
 | **Film** | layer | A film and its strength; grain, with size, opacity and texture |
 | **Vignette** | layer | Strength, size |
 | **Crop** | once, after the layers | Free or at a ratio, quarter turns, straightening, perspective |
@@ -29,11 +29,11 @@ Seven, with Snapseed's names, since that's how the author knows them:
 | FP1 | Fuji Pro 400h |
 | TC1 | Technicolor |
 
-A film sets only the colours, and its strength is how far they go from the photo's to the film's. Choosing one turns grain on at its default settings, never at the film's own, and the grain is then adjusted by hand. Grain works without a film too.
+A film sets only the colors, and its strength is how far they go from the photo's to the film's. Choosing one turns grain on at its default settings, never at the film's own, and the grain is then adjusted by hand. Grain works without a film too.
 
-Each is a table of what Snapseed's film makes of every colour, worked out by `Films/match.swift` from a photo the author exported without it and with it at its strongest. On that photo Tsubomi's films and Snapseed's differ by 1 level of 255 on average.
+Each is a table of what Snapseed's film makes of every color, worked out by `Films/match.swift` from a photo the author exported without it and with it at its strongest. On that photo Tsubomi's films and Snapseed's differ by 1 level of 255 on average.
 
-The photo has hardly any blue, purple or vivid green, so there the films are carried on from the colours they do know. `Films/chart.png` has every colour: exported from Snapseed with each film, it settles them.
+The photo has hardly any blue, purple or vivid green, so there the films are carried on from the colors they do know. `Films/chart.png` has every color: exported from Snapseed with each film, it settles them.
 
 ## Layers
 

@@ -25,7 +25,7 @@ struct Negative {
         var filter: CIRAWFilter
         /// As the file came, before anything was set.
         var tint: Float
-        var colourNoise: Float
+        var colorNoise: Float
     }
 
     init(context: CIContext) { self.context = context }
@@ -59,7 +59,7 @@ struct Negative {
     private mutating func develop(_ photo: Photo, _ layer: Layer?, scale: CGFloat) throws -> CIImage {
         if raw?.url != photo.url {
             guard let filter = CIRAWFilter(imageURL: photo.url) else { throw TsubomiError.notAPhoto(file: photo.name) }
-            raw = Raw(url: photo.url, filter: filter, tint: filter.neutralTint, colourNoise: filter.colorNoiseReductionAmount)
+            raw = Raw(url: photo.url, filter: filter, tint: filter.neutralTint, colorNoise: filter.colorNoiseReductionAmount)
         }
         guard let raw else { throw TsubomiError.notAPhoto(file: photo.name) }
         let filter = raw.filter, layer = layer ?? Layer(.raw)
@@ -71,9 +71,9 @@ struct Negative {
         // It isn't shown as a number of its own: 0 is as shot.
         filter.neutralTint = raw.tint + Float(layer[.tint])
         filter.luminanceNoiseReductionAmount = amount(.noise)
-        // Colour noise is never wanted: it follows the dial, but never goes
+        // Color noise is never wanted: it follows the dial, but never goes
         // below what macOS advises.
-        filter.colorNoiseReductionAmount = max(raw.colourNoise, amount(.noise))
+        filter.colorNoiseReductionAmount = max(raw.colorNoise, amount(.noise))
         filter.sharpnessAmount = amount(.rawSharpness)
         // What's brighter than white, for the recovery to bring back.
         filter.extendedDynamicRangeAmount = layer[.recovery] > 0 ? 2 : 0

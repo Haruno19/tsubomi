@@ -39,12 +39,12 @@ struct Kernels: Sendable {
                                                layer.amount(.highlights), layer.amount(.shadows), layer.amount(.temperature)])
         case .details:
             return run("details", over: image, [blurred(image, 0.012), blurred(image, 0.0006), layer.amount(.structure), layer.amount(.sharpness)])
-        case .colour:
+        case .color:
             let tints = [Zone.shadows, .midtones, .highlights].map { CIVector(cgPoint: layer[$0]) }
             return run("grade", over: image, [tints[0], tints[1], tints[2], layer.amount(.balance)])
         case .film:
             var image = image
-            if let film = layer.film, layer[.strength] > 0 { image = run("film", over: image, [FilmColours.apply(film, to: image), layer.amount(.strength)]) }
+            if let film = layer.film, layer[.strength] > 0 { image = run("film", over: image, [FilmColors.apply(film, to: image), layer.amount(.strength)]) }
             guard layer[.grainOpacity] > 0 else { return image }
             return run("grain", over: image, [layer.amount(.grainOpacity), long / 1500 * (0.6 + layer.amount(.grainSize) * 2.4), layer.amount(.grainTexture)])
         case .vignette:
@@ -82,7 +82,7 @@ struct Kernels: Sendable {
         f = f * f * (3 - 2 * f);
         return mix(mix(speck(i), speck(i + float2(1, 0)), f.x), mix(speck(i + float2(0, 1)), speck(i + float2(1, 1)), f.x), f.y);
     }
-    // A point of the wheel as a push of the three colours that keeps the
+    // A point of the wheel as a push of the three colors that keeps the
     // brightness: red to the right, green and blue a third of the way round.
     static float3 push(float2 p) {
         float3 c = float3(p.x, dot(p, float2(-0.5, 0.866)), dot(p, float2(-0.5, -0.866)));
@@ -127,7 +127,7 @@ struct Kernels: Sendable {
         return float4(light(c), s.a);
     }
 
-    // A film knows the colours of sRGB. One beyond them is changed as much as
+    // A film knows the colors of sRGB. One beyond them is changed as much as
     // the nearest it knows, so that it stays as vivid as it was.
     [[stitchable]] float4 film(sample_t s, sample_t filmed, float strength) {
         float3 c = encoded(s.rgb);
@@ -153,7 +153,7 @@ struct Kernels: Sendable {
     }
 
     // Everything over the knee is squeezed into what's left below white, by
-    // the brightest of the three so that colours keep their hue.
+    // the brightest of the three so that colors keep their hue.
     [[stitchable]] float4 recover(sample_t s, float amount) {
         float knee = mix(1.0, 0.45, amount), room = 1.02 - knee;
         float m = max(max(s.r, s.g), s.b);

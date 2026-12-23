@@ -31,7 +31,7 @@ struct SettingsPanel: View {
     }
 
     @ViewBuilder private func items(of layer: Layer) -> some View {
-        if layer.tool == .colour {
+        if layer.tool == .color {
             VStack(spacing: 12) {
                 Wheel(model: model, zone: .highlights)
                 HStack(spacing: 16) {
@@ -60,7 +60,7 @@ struct SettingsPanel: View {
     }
 }
 
-/// One of a few: a crop's ratio, a frame's colour.
+/// One of a few: a crop's ratio, a frame's color.
 private struct Choices: View {
     let model: AppModel
     let layer: Layer
@@ -241,7 +241,7 @@ private struct DialRow: View {
     }
 }
 
-/// Which colour, by direction, and how much of it, by how far from the middle.
+/// Which color, by direction, and how much of it, by how far from the middle.
 private struct Wheel: View {
     let model: AppModel
     let zone: Zone

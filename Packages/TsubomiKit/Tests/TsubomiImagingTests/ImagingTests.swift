@@ -46,7 +46,7 @@ struct ImagingTests {
         }
     }
 
-    /// Five colours, and what Snapseed made of them in the photos the films
+    /// Five colors, and what Snapseed made of them in the photos the films
     /// were matched to: dark, teal, clay, wood and wall.
     @Test(arguments: [
         (Film.kp1, [[45, 99, 92], [132, 42, 4], [195, 180, 170], [203, 194, 189]]), (.kp2, [[70, 104, 82], [124, 56, 2], [201, 190, 170], [212, 208, 195]]),
@@ -147,7 +147,7 @@ struct ImagingTests {
         for x in stride(from: 0.03, to: 1, by: 0.07) {
             for y in stride(from: 0.03, to: 1, by: 0.07) {
                 let at = (close.region.minX + x * close.region.width, close.region.minY + y * close.region.height)
-                // Near the lines between the colours a pixel makes a difference.
+                // Near the lines between the colors a pixel makes a difference.
                 // The crop's middle isn't the photo's: they cross lower down.
                 guard abs(at.0 - 0.5) > 0.03, abs(at.1 - 0.56) > 0.05 else { continue }
                 #expect(Pixels.far(part[x, y], whole[at.0, at.1]) <= 2)
