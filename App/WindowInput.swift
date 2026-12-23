@@ -10,6 +10,8 @@ import TsubomiCore
 final class WindowInput {
     private let model: AppModel
     private var loupe: Loupe { model.loupe }
+    /// What two fingers are moving, and how far along its line it's been pushed.
+    private var swipe: (dial: Dial, isAcross: Bool, place: Double)?
 
     init(model: AppModel) {
         self.model = model
@@ -95,6 +97,37 @@ final class WindowInput {
         return true
     }
 
+    // MARK: Settings
+
+    /// Two fingers anywhere over the settings move the one that's chosen: up
+    /// or right for more, whichever way scrolling is set to go. It stops when
+    /// they do, since a setting that coasts can't be aimed.
+    private func slide(_ event: NSEvent) {
+        guard event.momentumPhase.isEmpty, case .dial(let dial) = model.focus else { return }
+        let way: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+        let across = event.scrollingDeltaX * way, up = -event.scrollingDeltaY * way
+        guard event.hasPreciseScrollingDeltas else {
+            // A wheel goes by notches.
+            let notches = (abs(across) > abs(up) ? across : up).rounded(.awayFromZero)
+            if notches != 0 { model.nudge(min(max(notches, -3), 3), isBig: false) }
+            return
+        }
+        if event.phase == .began || swipe?.dial != dial { swipe = nil }
+        if across != 0 || up != 0 {
+            if swipe == nil {
+                model.note()
+                swipe = (dial, abs(across) > abs(up), model.track(of: dial).place(of: model.value(of: dial)))
+            }
+            if var now = swipe {
+                // No further than the end, so turning back is felt at once.
+                now.place = min(max(now.place + (now.isAcross ? across : up), 0), Tune.settingLine)
+                swipe = now
+                model.slide(dial, to: now.place)
+            }
+        }
+        if event.phase == .ended || event.phase == .cancelled { swipe = nil }
+    }
+
     // MARK: Zooming
 
     /// A pinch zooms and two fingers move the photo. A mouse has only its
@@ -102,6 +135,10 @@ final class WindowInput {
     /// `false` when it isn't over the photo's canvas.
     private func zoom(_ event: NSEvent, in window: NSWindow) -> Bool {
         guard model.photo != nil, let height = window.contentView?.bounds.height else { return false }
+        if event.type == .scrollWheel, model.outline.open != nil, model.settingsFrame.contains(CGPoint(x: event.locationInWindow.x, y: height - event.locationInWindow.y)) {
+            slide(event)
+            return true
+        }
         let point = CGPoint(x: event.locationInWindow.x - loupe.canvas.minX, y: height - event.locationInWindow.y - loupe.canvas.minY)
         guard loupe.framing.canvas.contains(point) else { return false }
         switch event.type {

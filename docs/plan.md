@@ -53,7 +53,7 @@ Each is a table of what Snapseed's film makes of every color, worked out by `Fil
 
 ### Settings on their lines
 
-- A setting drags by its whole row, and a double click puts it back.
+- A setting drags by its whole row, and a double click puts it back. Two fingers over the panel move the one that's chosen: up or right for more.
 - It catches, with a tap from the trackpad, at zero or wherever it rests, and more lightly at the marks on its line: quarters, whole stops of exposure, and 3200, 4000, 5500, 6500 and 7500 K. A little more push lets it go, and every value can still be reached.
 
 ### Zooming

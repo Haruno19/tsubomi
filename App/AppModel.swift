@@ -52,6 +52,9 @@ extension UTType {
     private(set) var isAsking = false
     private(set) var notice: Notice?
 
+    /// Where the settings are in the window, for two fingers over them.
+    @ObservationIgnored var settingsFrame = CGRect.zero
+
     let loupe = Loupe()
     let tint = ScreenTint()
     private(set) var print: Darkroom.Print?
@@ -438,7 +441,8 @@ extension UTType {
         draw()
     }
 
-    func rest(of dial: Dial) -> Double { photo?.rest(of: dial) ?? dial.rest }
+    func rest(of dial: Dial) -> Double { isPainting ? dial.rest : photo?.rest(of: dial) ?? dial.rest }
+    func track(of dial: Dial) -> Track { Track(dial, rest: rest(of: dial), length: Tune.settingLine, holds: (Tune.zeroHold, Tune.markHold)) }
 
     func value(of dial: Dial) -> Double {
         let layer = isPainting ? brush : layer
@@ -447,6 +451,14 @@ extension UTType {
 
     func set(_ dial: Dial, to value: Double) {
         if isPainting { brush.set(dial, to: value) } else { change { $0.set(dial, to: value, rest: rest(of: dial)) } }
+    }
+
+    /// Along its line, with a tap from the trackpad where it catches.
+    func slide(_ dial: Dial, to place: Double) {
+        let track = track(of: dial), old = value(of: dial)
+        set(dial, to: track.value(at: place))
+        let new = value(of: dial)
+        if new != old, track.stops(at: new) { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
     }
 
     func reset(_ dial: Dial) {

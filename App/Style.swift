@@ -17,6 +17,8 @@ enum Tune {
     static let leastWindow = CGSize(width: 860, height: 560)
     static let layersWidth: CGFloat = 212
     static let settingsWidth: CGFloat = 256
+    /// What a setting is dragged along: the panel without its edges and the row's.
+    static let settingLine: CGFloat = settingsWidth - 2 * (8 + 10)
     static let filmRow: CGFloat = 26
     static let layerHeight: CGFloat = 44
     static let toolWidth: CGFloat = 92

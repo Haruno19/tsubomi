@@ -26,6 +26,7 @@ struct SettingsPanel: View {
                 if !isBare { Spacer(minLength: 0) }
             }
             .padding(EdgeInsets(top: 0, leading: 8, bottom: 8, trailing: 8))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.settingsFrame = $0 }
             .id(layer.id)
         }
     }
@@ -187,21 +188,18 @@ private struct DialRow: View {
     @Environment(\.palette) private var palette
     /// Where on its line it was taken.
     @State private var start: Double?
-    @State private var width = CGFloat(200)
 
     private var value: Double { model.value(of: dial) }
-    private var rest: Double { model.isPainting ? dial.rest : model.rest(of: dial) }
+    private var rest: Double { model.rest(of: dial) }
     private var isFocused: Bool { model.focus == .dial(dial) }
-
-    private var track: Track { Track(dial, rest: rest, length: width, holds: (Tune.zeroHold, Tune.markHold)) }
 
     private func place(_ value: Double) -> CGFloat {
         CGFloat((value - dial.range.lowerBound) / (dial.range.upperBound - dial.range.lowerBound))
     }
 
     /// In the middle of the handle when it's there.
-    private func mark(at value: Double, height: CGFloat, in width: CGFloat) -> some View {
-        Capsule().fill(palette.faint).frame(width: 1, height: height).offset(x: place(value) * (width - 4) + 1.5)
+    private func mark(at value: Double, height: CGFloat) -> some View {
+        Capsule().fill(palette.faint).frame(width: 1, height: height).offset(x: place(value) * (Tune.settingLine - 4) + 1.5)
     }
 
     var body: some View {
@@ -212,21 +210,17 @@ private struct DialRow: View {
                 Text(dial.text(value)).monospacedDigit().foregroundStyle(value == rest ? palette.faint : palette.ink)
             }
             .font(.system(size: 12.5, weight: isFocused ? .medium : .regular))
-            GeometryReader { space in
-                let zero = place(dial.range.lowerBound < 0 ? 0 : dial == .kelvin ? rest : dial.range.lowerBound), at = place(value)
-                ZStack(alignment: .leading) {
-                    Capsule().fill(palette.track).frame(height: 2)
-                    ForEach(dial.marks(rest: rest), id: \.self) { mark(at: $0, height: 5, in: space.size.width) }
-                    if rest > dial.range.lowerBound, rest < dial.range.upperBound { mark(at: rest, height: 9, in: space.size.width) }
-                    Capsule().fill(isFocused ? palette.accent : palette.dim)
-                        .frame(width: abs(at - zero) * space.size.width, height: 2).offset(x: min(at, zero) * space.size.width)
-                    Capsule().fill(isFocused ? palette.accent : palette.ink)
-                        .frame(width: 4, height: 13).offset(x: at * (space.size.width - 4))
-                }
-                .frame(maxHeight: .infinity)
-                .onAppear { width = space.size.width }
+            let zero = place(dial.range.lowerBound < 0 ? 0 : dial == .kelvin ? rest : dial.range.lowerBound), at = place(value)
+            ZStack(alignment: .leading) {
+                Capsule().fill(palette.track).frame(height: 2)
+                ForEach(dial.marks(rest: rest), id: \.self) { mark(at: $0, height: 5) }
+                if rest > dial.range.lowerBound, rest < dial.range.upperBound { mark(at: rest, height: 9) }
+                Capsule().fill(isFocused ? palette.accent : palette.dim)
+                    .frame(width: abs(at - zero) * Tune.settingLine, height: 2).offset(x: min(at, zero) * Tune.settingLine)
+                Capsule().fill(isFocused ? palette.accent : palette.ink)
+                    .frame(width: 4, height: 13).offset(x: at * (Tune.settingLine - 4))
             }
-            .frame(height: 13)
+            .frame(width: Tune.settingLine, height: 13)
         }
         .padding(EdgeInsets(top: 8, leading: 10, bottom: 7, trailing: 10))
         .background(isFocused ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
@@ -234,13 +228,11 @@ private struct DialRow: View {
         .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
             if start == nil {
                 model.focus = .dial(dial)
-                start = track.place(of: value)
+                start = model.track(of: dial).place(of: value)
                 model.note()
             }
             guard drag.translation.width != 0, let start else { return }
-            let old = value
-            model.set(dial, to: track.value(at: start + drag.translation.width))
-            if value != old, track.stops(at: value) { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+            model.slide(dial, to: start + drag.translation.width)
         }.onEnded { _ in start = nil })
         .simultaneousGesture(TapGesture(count: 2).onEnded { model.reset(dial) })
         .accessibilityElement()
