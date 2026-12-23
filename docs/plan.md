@@ -71,7 +71,7 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 
 | Key | |
 |---|---|
-| `⌘1` … `⌘8` | The tools, as arranged in the toolbar |
+| `⌘1` … `⌘8` | The tools on screen, in the toolbar's order |
 | `↑` `↓` | The setting before, the one after |
 | `←` `→` | Less, more; with Shift, ten times as much |
 | `⌥↑` `⌥↓` | The layer above, the one below |
@@ -88,7 +88,7 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 | `⌘O` `⌘E` | Open, export |
 | Esc | Close the tool |
 
-Raw keeps its number when the photo isn't RAW, so the others never move.
+The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any other it's the tool after it.
 
 ## Files
 

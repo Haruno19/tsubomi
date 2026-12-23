@@ -48,8 +48,8 @@ final class WindowInput {
     private func press(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
         let character = event.charactersIgnoringModifiers?.lowercased()
-        if flags == .command, let number = character.flatMap({ Int($0) }), model.config.tools.indices.contains(number - 1) {
-            model.open(model.config.tools[number - 1])
+        if flags == .command, let number = character.flatMap({ Int($0) }), model.tools.indices.contains(number - 1) {
+            model.open(model.tools[number - 1])
             return true
         }
         if flags.subtracting(.shift) == .command {

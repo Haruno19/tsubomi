@@ -57,6 +57,8 @@ import UniformTypeIdentifiers
     var canUndo: Bool { history.canUndo }
     var canRedo: Bool { history.canRedo }
     var isRaw: Bool { photo?.isRaw == true }
+    /// Those on screen, in order: the first is ⌘1.
+    var tools: [Tool] { config.tools.filter { $0 != .raw || isRaw } }
 
     init() {
         readConfig()
@@ -205,8 +207,14 @@ import UniformTypeIdentifiers
     func openConfigFile() { NSWorkspace.shared.open(home.file) }
 
     func moveTool(_ tool: Tool, by steps: Int) -> Bool {
-        guard let index = config.tools.firstIndex(of: tool), config.tools.indices.contains(index + steps) else { return false }
-        configure { $0.tools.insert($0.tools.remove(at: index), at: index + steps) }
+        // Past the one it's seen beside: Raw may be between them, hidden.
+        guard steps != 0, let index = tools.firstIndex(of: tool), tools.indices.contains(index + steps) else { return false }
+        let neighbour = tools[index + steps]
+        configure { config in
+            config.tools.removeAll { $0 == tool }
+            guard let place = config.tools.firstIndex(of: neighbour) else { return }
+            config.tools.insert(tool, at: steps > 0 ? place + 1 : place)
+        }
         return true
     }
 

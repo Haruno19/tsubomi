@@ -1,19 +1,17 @@
 import SwiftUI
 import TsubomiCore
 
-/// The tools, in the order they were dragged into, which is that of ⌘1 to ⌘8.
+/// The tools, in the order they were dragged into. ⌘1 is the first one there,
+/// whichever it is.
 struct Toolbar: View {
     let model: AppModel
     var isInline = false
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(Array(model.config.tools.enumerated()), id: \.element) { index, tool in
-                // Its number is kept for it while it's away.
-                if tool != .raw || model.isRaw {
-                    ToolButton(model: model, tool: tool, number: index + 1, isInline: isInline)
-                        .modifier(Reorder(axis: .horizontal, pitch: Tune.toolWidth) { model.moveTool(tool, by: $0) })
-                }
+            ForEach(Array(model.tools.enumerated()), id: \.element) { index, tool in
+                ToolButton(model: model, tool: tool, number: index + 1, isInline: isInline)
+                    .modifier(Reorder(axis: .horizontal, pitch: Tune.toolWidth) { model.moveTool(tool, by: $0) })
             }
         }
     }

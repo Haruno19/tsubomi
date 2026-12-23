@@ -68,8 +68,8 @@ private struct Menus: Commands {
             Button("Redo", action: model.redo).keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo)
         }
         CommandMenu("Tools") {
-            ForEach(Array(model.config.tools.enumerated()), id: \.element) { index, tool in
-                Button(tool.name) { model.open(tool) }.keyboardShortcut(KeyEquivalent(Character("\(index + 1)"))).disabled(!hasPhoto || tool == .raw && !model.isRaw)
+            ForEach(Array(model.tools.enumerated()), id: \.element) { index, tool in
+                Button(tool.name) { model.open(tool) }.keyboardShortcut(KeyEquivalent(Character("\(index + 1)"))).disabled(!hasPhoto)
             }
             Divider()
             Button(model.isPainting ? "Stop Painting Mask" : "Paint Mask", action: model.togglePainting).keyboardShortcut("m", modifiers: []).disabled(!hasPhoto || model.layer?.tool.isLayer != true)
