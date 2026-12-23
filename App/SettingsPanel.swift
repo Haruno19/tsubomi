@@ -9,7 +9,7 @@ struct SettingsPanel: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        if let layer = model.layer {
+        if let layer = model.outline.open {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
                     Mark(tool: layer.tool, marks: model.config.marks, size: 25)
@@ -30,7 +30,7 @@ struct SettingsPanel: View {
         }
     }
 
-    @ViewBuilder private func items(of layer: Layer) -> some View {
+    @ViewBuilder private func items(of layer: AppModel.Outline.Open) -> some View {
         if layer.tool == .color {
             VStack(spacing: 12) {
                 Wheel(model: model, zone: .highlights)
@@ -63,7 +63,7 @@ struct SettingsPanel: View {
 /// One of a few: a crop's ratio, a frame's color.
 private struct Choices: View {
     let model: AppModel
-    let layer: Layer
+    let layer: AppModel.Outline.Open
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -76,7 +76,7 @@ private struct Choices: View {
                     .background(isChosen ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
                     .contentShape(.rect)
                     .onTapGesture { model.choose(index) }
-                    .help(isChosen && layer.tool == .crop && layer.ratio.canTurn ? "Again for the other way round" : "")
+                    .help(isChosen && layer.tool == .crop && Crop.Ratio(rawValue: index)?.canTurn == true ? "Again for the other way round" : "")
                     .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
             }
         }
@@ -86,7 +86,7 @@ private struct Choices: View {
     /// Ratios are written the way they'd be used.
     private func label(_ index: Int, _ name: String) -> String {
         guard layer.tool == .crop, let ratio = Crop.Ratio(rawValue: index) else { return name }
-        let isSideways = index == layer.choice ? layer.crop.isSideways : model.isSideways(ratio)
+        let isSideways = index == layer.choice ? layer.isSideways : model.isSideways(ratio)
         return isSideways ? ratio.sidewaysName : ratio.name
     }
 }
@@ -94,7 +94,7 @@ private struct Choices: View {
 /// By name, with the code Snapseed calls them by.
 private struct Films: View {
     let model: AppModel
-    let layer: Layer
+    let layer: AppModel.Outline.Open
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -125,7 +125,7 @@ private struct MaskButton: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let hasMask = model.layer?.mask.isEmpty == false
+        let hasMask = model.outline.open?.hasMask == true
         Button(action: model.togglePainting) {
             HStack(spacing: 5) {
                 Image(systemName: hasMask || model.isPainting ? "paintbrush.pointed.fill" : "paintbrush.pointed").font(.system(size: 11))
@@ -150,7 +150,7 @@ private struct Brush: View {
                 mode("Paint", isErasing: false)
                 mode("Erase", isErasing: true)
                 Spacer()
-                if model.layer?.mask.isEmpty == false {
+                if model.outline.open?.hasMask == true {
                     Button("Clear", action: model.clearMask)
                     .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(palette.dim).padding(.trailing, 10)
                 }
@@ -159,8 +159,8 @@ private struct Brush: View {
             ForEach(AppModel.brushItems, id: \.self) { item in
                 if case .dial(let dial) = item { DialRow(model: model, dial: dial) }
             }
-            if model.layer?.mask.isEmpty != false {
-                Text("Brush over the photo where \(model.layer?.tool.name ?? "") should apply.").font(.system(size: 11.5)).foregroundStyle(palette.dim)
+            if model.outline.open?.hasMask != true {
+                Text("Brush over the photo where \(model.outline.open?.tool.name ?? "") should apply.").font(.system(size: 11.5)).foregroundStyle(palette.dim)
                     .fixedSize(horizontal: false, vertical: true).padding(10)
             }
         }

@@ -26,7 +26,7 @@ private struct ToolButton: View {
     @State private var isHovered = false
 
     var body: some View {
-        let isOpen = model.layer?.tool == tool
+        let isOpen = model.outline.open?.tool == tool
         let layout = isInline ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 4))
         layout {
             Mark(tool: tool, marks: model.config.marks, size: isInline ? 15 : 21).frame(height: isInline ? nil : 24)

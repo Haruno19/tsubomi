@@ -40,7 +40,7 @@ private struct Docked: View {
                     palette.rule.frame(width: 1)
                 }
                 Table(model: model, panels: .docked)
-                if model.layer != nil {
+                if model.outline.open != nil {
                     palette.rule.frame(width: 1)
                     SettingsPanel(model: model).frame(width: Tune.settingsWidth)
                 }
@@ -59,13 +59,13 @@ private struct Floating: View {
     var body: some View {
         Table(model: model, panels: .floating)
             .overlay(alignment: .leading) {
-                if model.showsLayers, !model.edits.layers.isEmpty {
+                if model.showsLayers, model.outline.hasLayers {
                     LayersView(model: model, isBare: true).modifier(Pane()).frame(width: Tune.layersWidth).fixedSize(horizontal: false, vertical: true).padding(Tune.panelInset)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }
             }
             .overlay(alignment: .trailing) {
-                if model.layer != nil {
+                if model.outline.open != nil {
                     SettingsPanel(model: model, isBare: true).modifier(Pane()).frame(width: Tune.settingsWidth).fixedSize(horizontal: false, vertical: true).padding(Tune.panelInset)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
@@ -180,7 +180,7 @@ private struct Strip: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            Text(model.opening.map { "Opening \($0)…" } ?? model.photo?.name ?? "").font(.system(size: 12.5)).foregroundStyle(palette.dim).lineLimit(1).truncationMode(.middle)
+            Text(model.opening.map { "Opening \($0)…" } ?? (model.project ?? model.photo?.url)?.lastPathComponent ?? "").font(.system(size: 12.5)).foregroundStyle(palette.dim).lineLimit(1).truncationMode(.middle)
             if let percent = model.loupe.percent, model.photo != nil {
                 Text("\(percent)%").font(.system(size: 12.5)).monospacedDigit().foregroundStyle(palette.faint).padding(.leading, 6)
             }

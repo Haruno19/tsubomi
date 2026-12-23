@@ -96,9 +96,9 @@ private struct Menus: Commands {
                 Button(tool.name) { model.open(tool) }.keyboardShortcut(KeyEquivalent(Character("\(index + 1)"))).disabled(!hasPhoto)
             }
             Divider()
-            Button(model.isPainting ? "Stop Painting Mask" : "Paint Mask", action: model.togglePainting).keyboardShortcut("m", modifiers: []).disabled(!hasPhoto || model.layer?.tool.isLayer != true)
-            Button("Turn Clockwise") { model.turn(clockwise: true) }.keyboardShortcut("r", modifiers: []).disabled(!hasPhoto || model.layer?.tool != .crop)
-            Button("Turn Counterclockwise") { model.turn(clockwise: false) }.keyboardShortcut("r", modifiers: .shift).disabled(!hasPhoto || model.layer?.tool != .crop)
+            Button(model.isPainting ? "Stop Painting Mask" : "Paint Mask", action: model.togglePainting).keyboardShortcut("m", modifiers: []).disabled(!hasPhoto || model.outline.open?.tool.isLayer != true)
+            Button("Turn Clockwise") { model.turn(clockwise: true) }.keyboardShortcut("r", modifiers: []).disabled(!hasPhoto || model.outline.open?.tool != .crop)
+            Button("Turn Counterclockwise") { model.turn(clockwise: false) }.keyboardShortcut("r", modifiers: .shift).disabled(!hasPhoto || model.outline.open?.tool != .crop)
         }
         CommandGroup(before: .sidebar) {
             Picker("Panels", selection: Binding { model.config.panels } set: { new in model.configure { $0.panels = new } }) {

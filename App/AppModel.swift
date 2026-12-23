@@ -33,8 +33,9 @@ extension UTType {
     private(set) var photo: Photo?
     /// The file being read, until it shows.
     private(set) var opening: String?
-    private(set) var edits = Edits()
-    private(set) var selected: Layer.ID?
+    private(set) var edits = Edits() { didSet { outlined() } }
+    private(set) var selected: Layer.ID? { didSet { outlined() } }
+    private(set) var outline = Outline()
     var focus: Item?
     private(set) var look = Darkroom.Look.edited
     private(set) var isPainting = false
@@ -58,7 +59,7 @@ extension UTType {
     private var drawn: Darkroom.Request?
     /// All of the photo shows, so the crop can be laid over it. Not from the
     /// moment Crop opens: until it's drawn there's still the cut one.
-    var isWhole: Bool { layer?.tool == .crop && look == .edited && drawn?.isCropping == true }
+    var isWhole: Bool { outline.open?.tool == .crop && look == .edited && drawn?.isCropping == true }
 
     private let darkroom = Darkroom()
     private let file = ProjectFile()
@@ -85,6 +86,23 @@ extension UTType {
     var isBlack: Bool { config.background == .black }
     var palette: Palette { Palette(isBlack: isBlack) }
     var layer: Layer? { edits[selected] }
+
+    /// What there is, and not what it's set to. A drag changes the edits at
+    /// every step: whatever only asks which tool is open asks this, or the
+    /// panels, the toolbar and the whole menu bar would be made anew each time.
+    struct Outline: Equatable {
+        struct Open: Equatable {
+            var id: Layer.ID, tool: Tool, choice: Int, isSideways: Bool, hasMask: Bool
+        }
+        var open: Open?
+        var hasLayers = false
+    }
+
+    private func outlined() {
+        let now = Outline(open: layer.map { .init(id: $0.id, tool: $0.tool, choice: $0.choice, isSideways: $0.crop.isSideways, hasMask: !$0.mask.isEmpty) }, hasLayers: !edits.layers.isEmpty)
+        if now != outline { outline = now }
+    }
+
     var canUndo: Bool { history.canUndo }
     var canRedo: Bool { history.canRedo }
     var isRaw: Bool { photo?.isRaw == true }

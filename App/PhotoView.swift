@@ -115,8 +115,8 @@ struct PhotoView: View {
             // along; a panel only lies on a corner of the photo.
             let top = Tune.strip - Tune.barInset, bottom = Tune.barInset + Tune.floatingTools
             framing.open = room(top, 0, bottom, 0, Tune.floatingMargin)
-            framing.clear = room(top, model.showsLayers && !model.edits.layers.isEmpty ? Tune.panelInset + Tune.layersWidth : 0,
-                                 bottom, model.layer == nil ? 0 : Tune.panelInset + Tune.settingsWidth, Tune.floatingMargin)
+            framing.clear = room(top, model.showsLayers && model.outline.hasLayers ? Tune.panelInset + Tune.layersWidth : 0,
+                                 bottom, model.outline.open == nil ? 0 : Tune.panelInset + Tune.settingsWidth, Tune.floatingMargin)
         }
         return framing
     }
