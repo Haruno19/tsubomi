@@ -51,6 +51,11 @@ Each is a table of what Snapseed's film makes of every color, worked out by `Fil
 - The background is black or white, and the panels go with it.
 - Hold a key to see the photo without its edits, still cropped and turned; with Shift, the whole original.
 
+### Settings on their lines
+
+- A setting drags by its whole row, and a double click puts it back.
+- It catches, with a tap from the trackpad, at zero or wherever it rests, and more lightly at the marks on its line: quarters, whole stops of exposure, and 3200, 4000, 5500, 6500 and 7500 K. A little more push lets it go, and every value can still be reached.
+
 ### Zooming
 
 - Pinching zooms around the pointer, and two fingers or a drag move the photo. A mouse's wheel zooms.

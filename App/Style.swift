@@ -39,6 +39,10 @@ enum Tune {
 
     /// How much more push it takes to leave a stop: 0.08 is an 8% pinch.
     static let stopHold: CGFloat = 0.08
+    /// How much of a setting's line its zero holds, in points, and each of its
+    /// marks: enough to be felt, and to be left without meaning to stop.
+    static let zeroHold: CGFloat = 10
+    static let markHold: CGFloat = 5
     /// The most it shrinks past all in view before it springs back.
     static let give: CGFloat = 0.1
     static let zoomStep: CGFloat = 0.25

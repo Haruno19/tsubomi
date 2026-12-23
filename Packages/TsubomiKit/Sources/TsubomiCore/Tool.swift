@@ -138,6 +138,21 @@ public enum Dial: String, CaseIterable, Sendable {
         }
     }
 
+    /// Values worth stopping at on the way: quarters, whole stops of exposure,
+    /// and the light of a bulb, a tube, the sun, clouds and shade. Straightening
+    /// has none, since any angle is as good as another. None too near where it
+    /// rests, which is one of its own.
+    public func marks(rest: Double) -> [Double] {
+        let marks: [Double] = switch self {
+        case .exposure: [-2, -1, 1, 2]
+        case .kelvin: [3200, 4000, 5500, 6500, 7500]
+        case .straighten: []
+        default: range.lowerBound < 0 ? [-75, -50, -25, 25, 50, 75] : [25, 50, 75]
+        }
+        let near = (range.upperBound - range.lowerBound) * 0.06
+        return marks.filter { abs($0 - rest) >= near }
+    }
+
     /// The nearest value it can have.
     public func settled(_ value: Double) -> Double {
         let steps = (min(max(value, range.lowerBound), range.upperBound) / step).rounded()
