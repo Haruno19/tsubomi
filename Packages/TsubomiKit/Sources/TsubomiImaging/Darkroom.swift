@@ -13,6 +13,7 @@ import UniformTypeIdentifiers
 public actor Darkroom {
     /// More than a 14-inch window shows at once.
     public static let previewSide: CGFloat = 2400
+    private static let thumbnailSide: CGFloat = 1024
     /// The frame's widest, of the photo's long side.
     private static let widestFrame = 0.25
     /// How far a perspective at 100 pulls a side, of its length.
@@ -218,6 +219,14 @@ public actor Darkroom {
     }
 
     // MARK: Exporting
+
+    /// A small one of the finished photo, for the Finder.
+    public func thumbnail(_ photo: Photo, _ edits: Edits) throws -> Data? {
+        turn(to: photo)
+        let request = Request(edits), image = try finish(source(photo, request, side: Self.previewSide), request)
+        let small = Self.scaled(image, by: min(1, Self.thumbnailSide / max(image.extent.width, image.extent.height)))
+        return context.jpegRepresentation(of: small, colorSpace: CGColorSpace(name: CGColorSpace.displayP3)!)
+    }
 
     /// JPEG's quality: as large as it takes for nobody to see a difference.
     private static let quality = 0.94

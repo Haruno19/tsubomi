@@ -58,6 +58,8 @@ final class WindowInput {
             case "+", "=": loupe.step(1)
             case "-": loupe.step(-1)
             case "0": loupe.fit()
+            case "s" where model.photo != nil: Task { await model.save() }
+            case "e" where model.photo != nil: model.export()
             default: return false
             }
             return true

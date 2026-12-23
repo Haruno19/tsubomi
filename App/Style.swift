@@ -8,8 +8,6 @@ enum Tune {
 
     /// A held arrow, or a few presses in a row, are one undo.
     static let sameTouch: TimeInterval = 0.8
-    /// After the last change, before the edits are written.
-    static let savePause = Duration.milliseconds(600)
     static let noticeStays = Duration.seconds(5)
     static let tintPause = Duration.seconds(2)
     /// With Shift an arrow goes this many steps.

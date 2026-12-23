@@ -7,6 +7,20 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>Tsubomi Project</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSTypeIsPackage</key>
+			<true/>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>io.github.haruno19.tsubomi.project</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>Photo</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
@@ -19,16 +33,37 @@
 			</array>
 		</dict>
 	</array>
-	<!-- macOS asks before an app writes in these places, and says why. -->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>io.github.haruno19.tsubomi.project</string>
+			<key>UTTypeDescription</key>
+			<string>Tsubomi Project</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>com.apple.package</string>
+				<string>public.composite-content</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>tsubomi</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<!-- macOS asks before an app reads or writes in these places, and says why. -->
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>Tsubomi saves your edits in a small file beside the photo.</string>
+	<string>Tsubomi opens photos and projects from here, and saves them where you say.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
-	<string>Tsubomi saves your edits in a small file beside the photo.</string>
+	<string>Tsubomi opens photos and projects from here, and saves them where you say.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Tsubomi saves your edits in a small file beside the photo.</string>
+	<string>Tsubomi opens photos and projects from here, and saves them where you say.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Tsubomi saves your edits in a small file beside the photo.</string>
+	<string>Tsubomi opens photos and projects from here, and saves them where you say.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Tsubomi saves your edits in a small file beside the photo.</string>
+	<string>Tsubomi opens photos and projects from here, and saves them where you say.</string>
 </dict>
 </plist>

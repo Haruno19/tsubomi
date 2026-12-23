@@ -17,11 +17,34 @@ struct TsubomiApp: App {
                 .toolbar(removing: .title)
                 .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
                 .windowToolbarFullScreenVisibility(.onHover)
+                .background(WindowTouch(model: model))
                 .onOpenURL(perform: model.open)
         }
         .windowToolbarStyle(.unifiedCompact)
         .defaultSize(Tune.window)
         .commands { Menus(model: model) }
+    }
+}
+
+/// What only the window itself can do: the dot in its close button for changes
+/// that aren't saved, and closing. The app goes with its window, so closing it
+/// is quitting, which can still be thought better of.
+private struct WindowTouch: NSViewRepresentable {
+    /// Asked here and not in the scene, which every change would make anew.
+    let model: AppModel
+
+    func makeNSView(context: Context) -> Holder { Holder() }
+    func updateNSView(_ holder: Holder, context: Context) { holder.hasUnsaved = model.hasUnsaved }
+
+    final class Holder: NSView {
+        var hasUnsaved = false { didSet { window?.isDocumentEdited = hasUnsaved } }
+
+        override func viewDidMoveToWindow() {
+            window?.isDocumentEdited = hasUnsaved
+            let button = window?.standardWindowButton(.closeButton)
+            button?.target = NSApp
+            button?.action = #selector(NSApplication.terminate)
+        }
     }
 }
 
@@ -33,13 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
-    /// The last change may still be waiting to be written.
+    /// Closing the window comes here too, while it's still there to ask in:
+    /// see `WindowTouch`. Logging out waits for the answer.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard model.hasUnsaved else { return .terminateNow }
-        Task {
-            await model.save()
-            sender.reply(toApplicationShouldTerminate: true)
-        }
+        Task { sender.reply(toApplicationShouldTerminate: await model.mayLeave()) }
         return .terminateLater
     }
 }
@@ -60,8 +81,11 @@ private struct Menus: Commands {
         CommandGroup(replacing: .newItem) {
             Button("Open…", action: model.chooseAndOpen).keyboardShortcut("o").disabled(model.isAsking)
         }
-        CommandGroup(before: .saveItem) {
+        CommandGroup(replacing: .saveItem) {
+            Button("Save") { Task { await model.save() } }.keyboardShortcut("s").disabled(!hasPhoto)
             Button("Export…", action: model.export).keyboardShortcut("e").disabled(!hasPhoto)
+            Divider()
+            Button("Close") { NSApp.terminate(nil) }.keyboardShortcut("w")
         }
         CommandGroup(replacing: .undoRedo) {
             Button("Undo", action: model.undo).keyboardShortcut("z").disabled(!model.canUndo)

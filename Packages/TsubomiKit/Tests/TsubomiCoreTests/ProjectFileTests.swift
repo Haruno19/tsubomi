@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import TsubomiCore
 
-struct EditsFileTests {
+struct ProjectFileTests {
     private func folder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -28,36 +28,62 @@ struct EditsFileTests {
     }
 
     @Test func comesBackAsItWas() throws {
-        let edits = full, back = try EditsFile.decode(EditsFile.encode(edits), named: "a")
+        let edits = full, back = try ProjectFile.decode(ProjectFile.encode(edits, of: "a.jpg"), named: "a").edits
         #expect(back.layers.count == 6)
         for (a, b) in zip(edits.layers, back.layers) {
             #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop)
         }
     }
 
-    @Test func isBesideThePhotoAndGoesWithTheLastEdit() async throws {
-        let photo = try folder().appending(path: "IMG_1234.jpg"), file = EditsFile()
-        #expect(try await file.load(for: photo).layers.isEmpty)
-        try await file.save(full, for: photo)
-        let saved = photo.deletingLastPathComponent().appending(path: "IMG_1234.jpg.tsubomi")
-        #expect(FileManager.default.fileExists(atPath: saved.path))
-        #expect(try await file.load(for: photo).layers.count == 6)
-        // Opened and not touched is no edit.
-        try await file.save(Edits([Layer(.adjust)]), for: photo)
-        #expect(!FileManager.default.fileExists(atPath: saved.path))
+    @Test func holdsThePhotoAndItsLayers() async throws {
+        let folder = try folder(), photo = folder.appending(path: "IMG_1234.jpg"), project = folder.appending(path: "Garden.tsubomi"), file = ProjectFile()
+        try Data("a photo".utf8).write(to: photo)
+        try await file.create(project, full, of: photo, thumbnail: Data("small".utf8))
+        // It has all it needs, wherever it goes and whatever happens to the photo.
+        try FileManager.default.removeItem(at: photo)
+        let moved = folder.appending(path: "Elsewhere.tsubomi")
+        try FileManager.default.moveItem(at: project, to: moved)
+        let contents = try await file.open(moved)
+        #expect(try contents.edits.layers.count == 6 && !contents.isLoose && Data(contentsOf: contents.photo) == Data("a photo".utf8))
+        #expect(try moved.resourceValues(forKeys: [.isPackageKey]).isPackage == true)
+        // Again, from inside itself, with a layer that was opened and not touched.
+        try await file.update(moved, Edits([Layer(.vignette, [.vignette: 5]), Layer(.adjust)]), of: contents.photo, thumbnail: nil)
+        #expect(try await file.open(moved).edits.layers.map(\.tool) == [.vignette])
+        // And over another one.
+        try await file.create(moved, full, of: contents.photo, thumbnail: nil)
+        #expect(try await file.open(moved).edits.layers.count == 6)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["Elsewhere.tsubomi"])
+    }
+
+    /// Before there were projects the edits were a file beside the photo.
+    @Test func opensEditsFromBefore() async throws {
+        let photo = try folder().appending(path: "IMG_1.jpeg"), loose = photo.appendingPathExtension("tsubomi")
+        try Data(#"{"version": 1, "layers": [{"tool": "adjust", "values": {"contrast": 5}}]}"#.utf8).write(to: loose)
+        let contents = try await ProjectFile().open(loose)
+        #expect(contents.isLoose && contents.photo.path == photo.path && contents.edits.layers.first?.values == [.contrast: 5])
+    }
+
+    @Test func staysInItsFolder() async throws {
+        let folder = try folder(), project = folder.appending(path: "a.tsubomi", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        try Data("not yours".utf8).write(to: folder.appending(path: "other.jpg"))
+        for text in ["", #"{"version": 1, "layers": []}"#, #"{"version": 1, "photo": "../other.jpg", "layers": []}"#, #"{"version": 1, "photo": "gone.jpg", "layers": []}"#] {
+            try Data(text.utf8).write(to: project.appending(path: "edits.json"))
+            await #expect(throws: TsubomiError.unreadableProject(file: "a.tsubomi")) { try await ProjectFile().open(project) }
+        }
     }
 
     /// It was British at first.
     @Test func colorByItsOldName() throws {
-        #expect(try EditsFile.decode(Data(#"{"version": 1, "layers": [{"tool": "colour", "values": {"balance": 5}}]}"#.utf8), named: "a").layers.map(\.tool) == [.color])
+        #expect(try ProjectFile.decode(Data(#"{"version": 1, "layers": [{"tool": "colour", "values": {"balance": 5}}]}"#.utf8), named: "a").edits.layers.map(\.tool) == [.color])
         #expect(try Config(text: #"{ tools: ["colour", "film"] }"#).tools.prefix(3) == [.color, .film, .raw])
     }
 
     @Test func whatItCantReadIsAnError() {
-        #expect(throws: TsubomiError.newerEdits(file: "a")) { try EditsFile.decode(Data(#"{"version": 2, "looks": []}"#.utf8), named: "a") }
+        #expect(throws: TsubomiError.newerProject(file: "a")) { try ProjectFile.decode(Data(#"{"version": 2, "looks": []}"#.utf8), named: "a") }
         for text in ["", "{}", #"{"version": 1, "layers": [{"tool": "glow"}]}"#, #"{"version": 1, "layers": [{"tool": "adjust", "values": {"glow": 1}}]}"#,
                      #"{"version": 1, "layers": [{"tool": "crop", "crop": {"turns": 0, "isSideways": false, "rect": [0, 0, 3, 1]}}]}"#] {
-            #expect(throws: TsubomiError.unreadableEdits(file: "a")) { try EditsFile.decode(Data(text.utf8), named: "a") }
+            #expect(throws: TsubomiError.unreadableProject(file: "a")) { try ProjectFile.decode(Data(text.utf8), named: "a") }
         }
     }
 }

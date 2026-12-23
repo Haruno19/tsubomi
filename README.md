@@ -2,7 +2,7 @@
 
 蕾, *a bud*. A small, native photo editor for macOS, with RAW support: Adjust, Details, Color, Film, Vignette, Crop and Frame, in layers that stay editable, and nothing else.
 
-- **Your photos stay as they are.** Edits are kept in a small text file beside the photo, `IMG_1234.jpg.tsubomi`, and the photo's own file is never written to. Export makes a new JPEG or PNG.
+- **Your photos stay as they are.** The photo's own file is never written to. ⌘E exports a new JPEG or PNG; ⌘S saves a project, `IMG_1234.tsubomi`, with the photo and its layers in it, to go on with another day.
 - **Nothing waits.** Every change shows at once, whatever the photo's size.
 - **Everything has a key.** ⌘1 to ⌘8 are the tools in the order you arrange them, arrows move the settings, Space shows the photo without its edits. The menus show the rest.
 - **No dependencies** besides Apple's frameworks.

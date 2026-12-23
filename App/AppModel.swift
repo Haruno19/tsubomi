@@ -4,6 +4,28 @@ import TsubomiCore
 import TsubomiImaging
 import UniformTypeIdentifiers
 
+/// Where a file is, even when it's moved or renamed in the Finder meanwhile.
+struct Place {
+    private let url: URL
+    private let reference: NSURL?
+
+    init(_ url: URL) { (self.url, reference) = (url, (url as NSURL).fileReferenceURL() as NSURL?) }
+
+    /// `nil` when it's gone. Some drives can't follow a file, only find it
+    /// where it was.
+    var now: URL? { reference?.filePathURL ?? (FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) ? url : nil) }
+
+    static func isTrash(_ url: URL) -> Bool {
+        var relation = FileManager.URLRelationship.other
+        try? FileManager.default.getRelationship(&relation, of: .trashDirectory, in: [], toItemAt: url)
+        return relation == .contains
+    }
+}
+
+extension UTType {
+    static let tsubomi = UTType(exportedAs: "io.github.haruno19.tsubomi.project", conformingTo: .package)
+}
+
 /// The photo that's open, what's being done to it, and how it's looked at.
 @Observable final class AppModel {
     static let windowID = "photo"
@@ -39,12 +61,15 @@ import UniformTypeIdentifiers
     var isWhole: Bool { layer?.tool == .crop && look == .edited && drawn?.isCropping == true }
 
     private let darkroom = Darkroom()
-    private let file = EditsFile()
+    private let file = ProjectFile()
     private let home = ConfigHome.resolve()
     private var history = History<Edits>(sameTouch: Tune.sameTouch)
-    /// What's in the file, or `nil` when it isn't to be written.
-    private var saved: Edits?
-    private var saving: Task<Void, Never>?
+    /// The one it was opened from or saved as.
+    private(set) var project: URL?
+    private var places: (photo: Place, project: Place?)?
+    /// The edits as they were opened or saved, and as they were last exported.
+    private var saved = Edits()
+    private var exported: Edits?
     private var reading: Task<Void, Never>?
     private var isDrawing = false
     private var isStale = false
@@ -80,36 +105,32 @@ import UniformTypeIdentifiers
 
     func chooseAndOpen() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.image, .rawImage]
-        ask(panel) { panel.url.map(self.open) }
+        // The last is for edits from before there were projects: files, not folders.
+        panel.allowedContentTypes = [.image, .rawImage, .tsubomi] + [UTType(filenameExtension: ProjectFile.pathExtension, conformingTo: .data)].compactMap(\.self)
+        Task { await ask(panel).map(open) }
     }
 
-    /// What was open is saved first; the new photo takes its place once
-    /// there's something to see.
+    /// A photo, or a project with one in it. It takes the place of the one
+    /// that's open once there's something to see.
     func open(_ url: URL) {
-        // Its edits stand for the photo.
-        let url = url.pathExtension == EditsFile.pathExtension ? url.deletingPathExtension() : url
         reading?.cancel()
-        opening = url.lastPathComponent
         reading = Task {
-            await save()
+            guard await mayLeave(), !Task.isCancelled else { return }
+            opening = url.lastPathComponent
             do {
-                let photo = try await Task.detached(priority: .userInitiated) { try Photo(url: url) }.value
-                var edits = Edits(), saved: Edits? = edits, mistake: (any Error)?
-                do {
-                    edits = try await file.load(for: url)
-                    saved = edits
-                } catch {
-                    (saved, mistake) = (nil, error)
-                }
-                let print = try await darkroom.print(photo, Darkroom.Request(edits))
+                let isProject = url.pathExtension.lowercased() == ProjectFile.pathExtension
+                let contents = isProject ? try await file.open(url) : ProjectFile.Contents(photo: url)
+                let photo = try await Task.detached(priority: .userInitiated) { try Photo(url: contents.photo) }.value
+                let print = try await darkroom.print(photo, Darkroom.Request(contents.edits))
                 guard !Task.isCancelled else { return }
-                (self.photo, self.edits, self.saved, self.print) = (photo, edits, saved, print)
+                (self.photo, self.edits, self.print) = (photo, contents.edits, print)
+                project = isProject && !contents.isLoose ? url : nil
+                places = (Place(photo.url), project.map(Place.init))
+                (saved, exported) = (contents.edits.kept, nil)
                 (selected, focus, isPainting, closeUp, drawn) = (nil, nil, false, nil, nil)
                 history = History(sameTouch: Tune.sameTouch)
                 loupe.reset()
                 notice = nil
-                if let mistake { tell(mistake) }
             } catch {
                 guard !Task.isCancelled else { return }
                 tell(error)
@@ -118,41 +139,79 @@ import UniformTypeIdentifiers
         }
     }
 
-    /// Soon, but not at every step of a slider.
-    private func saveSoon() {
-        saving?.cancel()
-        saving = Task {
-            try? await Task.sleep(for: Tune.savePause)
-            if !Task.isCancelled { await save() }
+    /// Whether something would be lost. Not when it was exported, since a
+    /// finished photo may be all that's wanted; but a project is to be kept.
+    var hasUnsaved: Bool {
+        let edits = edits.kept
+        return photo != nil && edits != saved && (project != nil || edits != exported)
+    }
+
+    /// Asks about changes that would be lost; `false` to stay where they are.
+    func mayLeave() async -> Bool {
+        guard hasUnsaved, let window else { return true }
+        guard !isAsking else { return false }
+        let alert = NSAlert()
+        alert.messageText = "Save “\(name)” as a project?"
+        alert.informativeText = "Your edits will be lost if you don't."
+        for title in ["Save", "Cancel", "Don't Save"] { alert.addButton(withTitle: title) }
+        alert.buttons[2].hasDestructiveAction = true
+        isAsking = true
+        let answer = await alert.beginSheetModal(for: window)
+        isAsking = false
+        switch answer {
+        case .alertFirstButtonReturn: return await save()
+        case .alertThirdButtonReturn: return true
+        default: return false
         }
     }
 
-    var hasUnsaved: Bool { photo != nil && saved != nil && edits.kept != saved }
-
-    func save() async {
-        let kept = edits.kept
-        guard let photo, let saved, kept != saved else { return }
+    /// To its project, or the first time to a new one. `false` if it wasn't.
+    @discardableResult func save() async -> Bool {
+        guard let photo, let places else { return false }
+        // Thrown away meanwhile, it's made anew.
+        let now = places.project?.now, isThere = now.map { !Place.isTrash($0) } ?? false
+        let original = now.flatMap { photo.url.deletingLastPathComponent().path == project?.path ? $0.appending(path: photo.name) : nil } ?? places.photo.now ?? photo.url
+        var place = isThere ? now : nil
+        if place == nil {
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [.tsubomi]
+            (panel.directoryURL, panel.nameFieldStringValue) = (folder, name)
+            place = await ask(panel)
+        }
+        guard let place else { return false }
+        let edits = edits.kept
         do {
-            try await file.save(kept, for: photo.url)
-            // By then another may be open.
-            if self.photo == photo { self.saved = kept }
+            // Without one it's still a project.
+            let thumbnail = try? await darkroom.thumbnail(photo, edits)
+            if isThere {
+                try await file.update(place, edits, of: photo.url, thumbnail: thumbnail)
+            } else {
+                try await file.create(place, edits, of: original, thumbnail: thumbnail)
+            }
+            if self.photo == photo { (project, saved, self.places) = (place, edits, (places.photo, Place(place))) }
+            tell("Saved \(place.lastPathComponent)", showing: place)
+            return true
         } catch {
-            tell("The edits can't be saved beside \(photo.name): \(error.localizedDescription)")
+            tell("\(place.lastPathComponent) couldn't be saved: \(error.localizedDescription)")
+            return false
         }
     }
+
+    /// What it's called, and where what's made of it goes unless told otherwise.
+    var name: String { (project ?? photo?.url)?.deletingPathExtension().lastPathComponent ?? "" }
+    private var folder: URL? { (project ?? photo?.url)?.deletingLastPathComponent() }
 
     func export() {
-        guard let photo, !isAsking else { return }
+        guard let photo else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = Darkroom.exportTypes
         panel.showsContentTypes = true
         panel.currentContentType = exportType
-        panel.directoryURL = photo.url.deletingLastPathComponent()
-        panel.nameFieldStringValue = photo.url.deletingPathExtension().lastPathComponent + " edited"
-        ask(panel) {
-            guard let url = panel.url else { return }
-            self.exportType = panel.currentContentType ?? .jpeg
-            self.export(photo, to: url, as: self.exportType)
+        (panel.directoryURL, panel.nameFieldStringValue) = (folder, name + " edited")
+        Task {
+            guard let url = await ask(panel) else { return }
+            exportType = panel.currentContentType ?? .jpeg
+            export(photo, to: url, as: exportType)
         }
     }
 
@@ -162,6 +221,7 @@ import UniformTypeIdentifiers
         Task {
             do {
                 try await darkroom.export(photo, edits, to: url, as: type)
+                if self.photo == photo { exported = edits }
                 tell("Exported \(url.lastPathComponent)", showing: url)
             } catch {
                 tell(error)
@@ -169,13 +229,14 @@ import UniformTypeIdentifiers
         }
     }
 
-    private func ask(_ panel: NSSavePanel, then: @escaping () -> Void) {
-        guard !isAsking, let window = NSApp.windows.first(where: { $0.identifier?.rawValue == Self.windowID }) else { return }
+    private var window: NSWindow? { NSApp.windows.first { $0.identifier?.rawValue == Self.windowID } }
+
+    /// Where to, or `nil` if it was thought better of.
+    private func ask(_ panel: NSSavePanel) async -> URL? {
+        guard !isAsking, let window else { return nil }
         isAsking = true
-        panel.beginSheetModal(for: window) { response in
-            self.isAsking = false
-            if response == .OK { then() }
-        }
+        defer { isAsking = false }
+        return await panel.beginSheetModal(for: window) == .OK ? panel.url : nil
     }
 
     // MARK: Telling
@@ -324,7 +385,7 @@ import UniformTypeIdentifiers
             edits.remove(id)
             if selected == id { leave() }
         }
-        changed()
+        draw()
     }
 
     /// By places in the list; `false` when it can't go there.
@@ -332,7 +393,7 @@ import UniformTypeIdentifiers
         guard edits.canMove(id, by: steps) else { return false }
         history.note(edits)
         withAnimation(Tune.open) { edits.move(id, by: steps) }
-        changed()
+        draw()
         return true
     }
 
@@ -356,12 +417,7 @@ import UniformTypeIdentifiers
         edit(&layer)
         guard layer != self.layer else { return }
         edits[layer.id] = layer
-        changed()
-    }
-
-    private func changed() {
         draw()
-        saveSoon()
     }
 
     func rest(of dial: Dial) -> Double { photo?.rest(of: dial) ?? dial.rest }
@@ -404,7 +460,7 @@ import UniformTypeIdentifiers
             // Opened and left again, it would only be in the way.
             for layer in edits.layers where layer.isUntouched && layer.id != selected { self.edits.remove(layer.id) }
         }
-        changed()
+        draw()
     }
 
     // MARK: Crop

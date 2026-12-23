@@ -87,7 +87,7 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 | `Z` | The photo's real size, and back |
 | `⌘+` `⌘-` | Zoom in, out |
 | `⌘Z` `⇧⌘Z` | Undo, redo |
-| `⌘O` `⌘E` | Open, export |
+| `⌘O` `⌘S` `⌘E` | Open, save as a project, export |
 | Esc | Close the tool |
 
 The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any other it's the tool after it.
@@ -95,8 +95,9 @@ The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any oth
 ## Files
 
 - Photos stay in their folders, external drives included. There's no library.
-- Edits are saved in a small text file beside the photo (`IMG_1234.jpg.tsubomi`), and are there when it's opened again.
-- Export to JPEG and PNG.
+- `⌘S` saves a project, `IMG_1234.tsubomi`: the photo as it was taken, its layers, and a picture for the Finder. It's one file to the Finder, holds all it needs, and opens with its layers as they were left. The first time it asks where.
+- `⌘E` exports a finished JPEG or PNG, and nothing beside it.
+- Nothing is written unless it's asked for. Quitting, closing the window or opening another photo asks first about edits that would be lost: those neither saved nor exported, and in a project those not saved.
 - RAW is read by macOS. The author's camera is a Panasonic Lumix LX5, which macOS 27.2 lists as supported.
 
 ## Later
