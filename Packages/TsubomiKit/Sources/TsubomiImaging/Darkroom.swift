@@ -92,6 +92,13 @@ public actor Darkroom {
         return print
     }
 
+    /// Compiles the kernels and wakes the GPU, which take most of a second the
+    /// first time: better while a photo is being chosen.
+    public func warmUp() {
+        let grey = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 8, height: 8))
+        for tool in Tool.allCases where tool.isLayer { _ = draw(Kernels.shared.apply(Layer(tool), to: grey), grey.extent) }
+    }
+
     private func turn(to photo: Photo) {
         guard photo != self.photo else { return }
         self.photo = photo

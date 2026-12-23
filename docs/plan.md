@@ -12,7 +12,7 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 | **Colour** | layer | Colour grading: a tint each for shadows, midtones and highlights, and the balance between them |
 | **Film** | layer | A film and its strength; grain, with size, opacity and texture |
 | **Vignette** | layer | Strength, size |
-| **Crop** | once, after the layers | Crop, rotate, perspective |
+| **Crop** | once, after the layers | Free or at a ratio, quarter turns, straightening, perspective |
 | **Frame** | once, last | A plain border with sharp corners, black or white, of any width |
 
 ### Films
@@ -53,6 +53,7 @@ They're built last, matched side by side with photos the author exports from Sna
 
 - Pinching zooms around the pointer, and two fingers or a drag move the photo. A mouse's wheel zooms.
 - It catches, with a tap from the trackpad, where the photo is all in view and clear of the panels, where it's as large as the window takes, and at its real size. A little more push lets it go.
+- Opening Crop makes the photo small enough to reach its corners, and closing it puts it back.
 - All in view is the smallest it gets. No part of the photo can be stuck under a panel or lost off screen.
 
 ## Settings
@@ -74,7 +75,8 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 | `↑` `↓` | The setting before, the one after |
 | `←` `→` | Less, more; with Shift, ten times as much |
 | `⌥↑` `⌥↓` | The layer above, the one below |
-| `M` | Paint the layer's mask |
+| `M` | Paint the layer's mask; `X` to erase |
+| `R` `⇧R` | In Crop, a quarter turn each way |
 | `⌫` | Delete the layer |
 | Space, `⇧`Space | While held: without edits, the original |
 | `B` | Black or white background |

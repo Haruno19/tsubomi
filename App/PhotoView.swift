@@ -1,0 +1,221 @@
+import SwiftUI
+import TsubomiCore
+import TsubomiImaging
+
+/// The photo on its canvas: seen, zoomed, painted on and cropped.
+struct PhotoView: View {
+    let model: AppModel
+    /// Its own, and not what's chosen now: as one arrangement gives way to
+    /// the other both are there for a moment, and the one that's leaving
+    /// mustn't say where the photo is.
+    let panels: Config.Panels
+    @State private var isStroking = false
+    @State private var dragged = CGSize.zero
+    /// Where the brush is, in the photo as it's shown.
+    @State private var brush: CGPoint?
+    @Environment(\.displayScale) private var displayScale
+
+    private var loupe: Loupe { model.loupe }
+    private var isCurrent: Bool { panels == model.config.panels }
+
+    var body: some View {
+        GeometryReader { space in
+            if let print = model.print {
+                let framing = framing(in: space.size, of: print), frame = framing.frame(of: loupe.place), closeUp = closeUp(of: print, in: frame, framing.canvas)
+                ZStack {
+                    picture(print, frame.size)
+                        .overlay { if model.layer?.tool == .crop, model.look == .edited { CropFrame(model: model) } }
+                        .overlay { if model.isPainting, let brush { ring.position(brush) } }
+                        .contentShape(.rect)
+                        .gesture(paint(on: frame.size), isEnabled: model.isPainting)
+                        .onContinuousHover { phase in
+                            if case .active(let point) = phase, model.isPainting { brush = point } else { brush = nil }
+                        }
+                        .pointerVisibility(model.isPainting ? .hidden : .automatic)
+                        .position(x: frame.midX, y: frame.midY)
+                        .scaleEffect(loupe.give, anchor: UnitPoint(x: framing.clear.midX / space.size.width, y: framing.clear.midY / space.size.height))
+                    if model.look != .edited {
+                        Text(model.look == .original ? "Original" : "Without edits").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white)
+                            .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.55), in: .capsule)
+                            .position(x: framing.clear.midX, y: max(frame.minY, framing.clear.minY) + 24)
+                    }
+                }
+                .contentShape(.rect)
+                // Painting takes the drag; two fingers still move the photo then.
+                .gesture(pan, isEnabled: !model.isPainting)
+                .onChange(of: framing, initial: true) { if isCurrent { loupe.framing = framing } }
+                .onChange(of: closeUp) { if isCurrent { model.look(closely: closeUp) } }
+            }
+        }
+        .clipped()
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if isCurrent { loupe.canvas = $0 } }
+        .accessibilityElement()
+        .accessibilityLabel(model.photo?.name ?? "Photo")
+        .accessibilityAddTraits(.isImage)
+    }
+
+    private func picture(_ print: Darkroom.Print, _ size: CGSize) -> some View {
+        Image(decorative: print.image, scale: 1).resizable().interpolation(.high)
+            .frame(width: size.width, height: size.height)
+            .overlay(alignment: .topLeading) {
+                if let closeUp = print.closeUp {
+                    Image(decorative: closeUp.image, scale: 1).resizable().interpolation(.high)
+                        .frame(width: closeUp.region.width * size.width, height: closeUp.region.height * size.height)
+                        .offset(x: closeUp.region.minX * size.width, y: closeUp.region.minY * size.height)
+                }
+            }
+    }
+
+    // MARK: Gestures
+
+    private var pan: some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .global).onChanged { drag in
+            loupe.pan(by: CGSize(width: drag.translation.width - dragged.width, height: drag.translation.height - dragged.height))
+            dragged = drag.translation
+        }.onEnded { _ in dragged = .zero }
+    }
+
+    private func paint(on size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 0).onChanged { drag in
+            if !isStroking {
+                isStroking = true
+                model.startStroke(side: max(size.width, size.height))
+            }
+            brush = drag.location
+            model.paint(CGPoint(x: drag.location.x / size.width, y: drag.location.y / size.height))
+        }.onEnded { _ in isStroking = false }
+    }
+
+    /// Black in white, to be seen on anything.
+    private var ring: some View {
+        let side = model.brushRadius * 2
+        return Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5).background { Circle().inset(by: -1).strokeBorder(.black.opacity(0.5), lineWidth: 1) }
+            .frame(width: side, height: side).allowsHitTesting(false)
+    }
+
+    // MARK: Places
+
+    /// The panels' sizes are known, so what they leave clear is too, before
+    /// they've even finished sliding in.
+    private func framing(in size: CGSize, of print: Darkroom.Print) -> Framing {
+        var framing = Framing()
+        framing.canvas = CGRect(origin: .zero, size: size)
+        framing.photo = CGSize(width: print.image.width, height: print.image.height)
+        framing.actual = print.size.width / CGFloat(print.image.width) / displayScale
+        func room(_ top: CGFloat, _ left: CGFloat, _ bottom: CGFloat, _ right: CGFloat, _ margin: CGFloat) -> CGRect {
+            CGRect(x: left + margin, y: top + margin, width: max(size.width - left - right - margin * 2, 40), height: max(size.height - top - bottom - margin * 2, 40))
+        }
+        switch panels {
+        case .docked:
+            framing.open = room(0, 0, 0, 0, Tune.dockedMargin)
+            framing.clear = framing.open
+        case .floating:
+            // The bars go from side to side, so what's under one is hidden all
+            // along; a panel only lies on a corner of the photo.
+            let top = Tune.strip - Tune.barInset, bottom = Tune.barInset + Tune.floatingTools
+            framing.open = room(top, 0, bottom, 0, Tune.floatingMargin)
+            framing.clear = room(top, model.showsLayers && !model.edits.layers.isEmpty ? Tune.panelInset + Tune.layersWidth : 0,
+                                 bottom, model.layer == nil ? 0 : Tune.panelInset + Tune.settingsWidth, Tune.floatingMargin)
+        }
+        return framing
+    }
+
+    /// What's in view, once the screen has more pixels for it than the
+    /// preview and the file has them to give.
+    private func closeUp(of print: Darkroom.Print, in frame: CGRect, _ canvas: CGRect) -> Darkroom.CloseUp? {
+        let across = frame.width * displayScale
+        guard across > CGFloat(print.image.width) * 1.02, print.size.width > CGFloat(print.image.width) * 1.01 else { return nil }
+        let seen = frame.intersection(canvas.insetBy(dx: -canvas.width * Tune.closeUpMargin, dy: -canvas.height * Tune.closeUpMargin))
+        guard !seen.isEmpty else { return nil }
+        return .init(region: CGRect(x: (seen.minX - frame.minX) / frame.width, y: (seen.minY - frame.minY) / frame.height, width: seen.width / frame.width, height: seen.height / frame.height),
+                     scale: min(1, across / print.size.width))
+    }
+}
+
+/// What's kept of the photo, to pull by its corners and sides or to slide.
+private struct CropFrame: View {
+    let model: AppModel
+    @State private var hold: Hold?
+    @State private var hovered: Crop.Handle?
+
+    private struct Hold {
+        /// `nil` for all of it.
+        var handle: Crop.Handle?
+        var start: CGRect
+        /// From the pointer to what it took hold of, so nothing jumps.
+        var slip: CGSize
+    }
+
+    private var rect: CGRect { model.layer?.crop.rect ?? Crop.whole }
+
+    var body: some View {
+        GeometryReader { space in
+            let size = space.size
+            Canvas { canvas, size in
+                let kept = CGRect(x: rect.minX * size.width, y: rect.minY * size.height, width: rect.width * size.width, height: rect.height * size.height)
+                var rest = Path(CGRect(origin: .zero, size: size))
+                rest.addRect(kept)
+                canvas.fill(rest, with: .color(.black.opacity(hold == nil ? 0.6 : 0.4)), style: FillStyle(eoFill: true))
+                var thirds = Path()
+                for part in [1 / 3.0, 2 / 3.0] {
+                    thirds.move(to: CGPoint(x: kept.minX + kept.width * part, y: kept.minY)); thirds.addLine(to: CGPoint(x: kept.minX + kept.width * part, y: kept.maxY))
+                    thirds.move(to: CGPoint(x: kept.minX, y: kept.minY + kept.height * part)); thirds.addLine(to: CGPoint(x: kept.maxX, y: kept.minY + kept.height * part))
+                }
+                canvas.stroke(thirds, with: .color(.white.opacity(hold == nil ? 0.25 : 0.5)), lineWidth: 0.5)
+                canvas.stroke(Path(kept.insetBy(dx: 0.5, dy: 0.5)), with: .color(.white.opacity(0.7)), lineWidth: 1)
+                let arm = min(20, kept.width / 3, kept.height / 3)
+                var corners = Path()
+                for (x, y, dx, dy) in [(kept.minX, kept.minY, 1, 1), (kept.maxX, kept.minY, -1, 1), (kept.minX, kept.maxY, 1, -1), (kept.maxX, kept.maxY, -1, -1)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                    corners.move(to: CGPoint(x: x + dx * arm, y: y + dy * 1.5))
+                    corners.addLine(to: CGPoint(x: x + dx * 1.5, y: y + dy * 1.5))
+                    corners.addLine(to: CGPoint(x: x + dx * 1.5, y: y + dy * arm))
+                }
+                canvas.stroke(corners, with: .color(.white), lineWidth: 3)
+            }
+            // Past the photo's sides too: that's where its corners are held.
+            .contentShape(Rectangle().inset(by: -Tune.handleReach))
+            .onContinuousHover { phase in
+                if case .active(let point) = phase { hovered = handle(at: point, in: size) } else { hovered = nil }
+            }
+            .pointerStyle(style)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in pull(drag, in: size) }.onEnded { _ in hold = nil })
+        }
+    }
+
+    private func handle(at point: CGPoint, in size: CGSize) -> Crop.Handle? {
+        func distance(_ handle: Crop.Handle) -> CGFloat {
+            let x = (handle.x < 0 ? rect.minX : rect.maxX) * size.width, y = (handle.y < 0 ? rect.minY : rect.maxY) * size.height
+            let isAlong = (handle.x != 0 || (rect.minX * size.width...rect.maxX * size.width).contains(point.x)) && (handle.y != 0 || (rect.minY * size.height...rect.maxY * size.height).contains(point.y))
+            return isAlong ? max(handle.x == 0 ? 0 : abs(point.x - x), handle.y == 0 ? 0 : abs(point.y - y)) : .infinity
+        }
+        // A corner before the sides that meet in it.
+        let near = Crop.Handle.allCases.filter { distance($0) <= Tune.handleReach }
+        return near.first { $0.x != 0 && $0.y != 0 } ?? near.min { distance($0) < distance($1) }
+    }
+
+    private func pull(_ drag: DragGesture.Value, in size: CGSize) {
+        guard let layer = model.layer else { return }
+        if hold == nil {
+            model.note()
+            let handle = handle(at: drag.startLocation, in: size)
+            let x = handle.map { $0.x < 0 ? rect.minX : $0.x > 0 ? rect.maxX : rect.midX } ?? 0, y = handle.map { $0.y < 0 ? rect.minY : $0.y > 0 ? rect.maxY : rect.midY } ?? 0
+            hold = Hold(handle: handle, start: rect, slip: CGSize(width: x - drag.startLocation.x / size.width, height: y - drag.startLocation.y / size.height))
+        }
+        guard let hold, drag.translation != .zero else { return }
+        var crop = layer.crop
+        // From where it started, or what it can't do now would add up.
+        crop.rect = hold.start
+        if let handle = hold.handle {
+            crop.pull(handle, to: CGPoint(x: drag.location.x / size.width + hold.slip.width, y: drag.location.y / size.height + hold.slip.height), ratio: model.ratio(of: layer), aspect: model.aspect)
+        } else {
+            crop.move(by: CGSize(width: drag.translation.width / size.width, height: drag.translation.height / size.height))
+        }
+        model.change { $0.crop = crop }
+    }
+
+    private var style: PointerStyle {
+        let positions: [Crop.Handle: FrameResizePosition] = [.topLeft: .topLeading, .top: .top, .topRight: .topTrailing, .right: .trailing, .bottomRight: .bottomTrailing, .bottom: .bottom, .bottomLeft: .bottomLeading, .left: .leading]
+        if let position = (hold?.handle ?? hovered).flatMap({ positions[$0] }) { return .frameResize(position: position) }
+        return hold == nil ? .grabIdle : .grabActive
+    }
+}

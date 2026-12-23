@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- What the build settings can't say; Xcode adds the rest. Photos open from the Finder too, without taking them from the app that has them. -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Photo</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.image</string>
+				<string>public.camera-raw-image</string>
+			</array>
+		</dict>
+	</array>
+	<!-- macOS asks before an app writes in these places, and says why. -->
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Tsubomi saves your edits in a small file beside the photo.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Tsubomi saves your edits in a small file beside the photo.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Tsubomi saves your edits in a small file beside the photo.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Tsubomi saves your edits in a small file beside the photo.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Tsubomi saves your edits in a small file beside the photo.</string>
+</dict>
+</plist>

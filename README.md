@@ -1,16 +1,37 @@
-<h1 align="center">Tsubomi</h1>
+# Tsubomi
 
-A photo editor for the Mac: the photo, its layers, and nothing else. *Tsubomi* (蕾) is Japanese for a flower bud.
+蕾, *a bud*. A small, native photo editor for macOS, with RAW support: Adjust, Details, Colour, Film, Vignette, Crop and Frame, in layers that stay editable, and nothing else.
 
-It's being designed. There's no app yet: [docs/plan.md](docs/plan.md) says what it will be, and `Sketches/` has the window being tried out.
+- **Your photos stay as they are.** Edits are kept in a small text file beside the photo, `IMG_1234.jpg.tsubomi`, and the photo's own file is never written to. Export makes a new JPEG or PNG.
+- **Nothing waits.** Every change shows at once, whatever the photo's size.
+- **Everything has a key.** ⌘1 to ⌘8 are the tools in the order you arrange them, arrows move the settings, Space shows the photo without its edits. The menus show the rest.
+- **No dependencies** besides Apple's frameworks.
+
+It needs macOS 26. What it is and isn't is in [docs/plan.md](docs/plan.md).
+
+## Building
+
+Open `Tsubomi.xcodeproj` in Xcode and run, or:
 
 ```bash
-swift run --package-path Sketches Window [photo]
+xcodebuild -project Tsubomi.xcodeproj -scheme Tsubomi -configuration Release -derivedDataPath build build
 ```
 
-## Principles
+The app is then `build/Build/Products/Release/Tsubomi.app`. The tests don't need it:
 
-- **Essential.** The handful of tools its author uses, done well.
-- **Yours stays yours.** The photo's file is never changed. Edits are a small text file beside it.
-- **Mac-only, Mac-native.** Swift, Apple frameworks, no other dependency.
-- **Snappy.** Every change shows while the slider moves, and every tool is a key away.
+```bash
+swift test --package-path Packages/TsubomiKit
+```
+
+## Configuration
+
+`~/.config/tsubomi/config.json`, written the first time with every setting explained in it. What you choose from the View menu goes there, and it's read again when you save it.
+
+## Layout
+
+| | |
+|---|---|
+| `App/` | The window |
+| `Packages/TsubomiKit/Sources/TsubomiCore` | Tools, layers, crops, undo, and the files Tsubomi writes. No drawing |
+| `Packages/TsubomiKit/Sources/TsubomiImaging` | Reading, developing, drawing and exporting photos |
+| `Sketches/` | The window's sketch, which the app was made from |

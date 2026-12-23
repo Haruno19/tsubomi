@@ -77,7 +77,10 @@ public struct Layer: Identifiable, Equatable, Sendable {
         }
         words += Zone.allCases.filter { tints[$0] != nil }.map(\.name)
         for case .dial(let dial) in tool.items where values[dial] != nil {
-            words.append("\(dial.name) \(dial.text(self[dial]))")
+            // Away from its section "Opacity" says nothing, and the rest of
+            // the grain is detail.
+            if dial == .grainSize || dial == .grainTexture { continue }
+            words.append("\(dial == .grainOpacity ? "Grain" : dial.name) \(dial.text(self[dial]))")
         }
         return words.joined(separator: ", ")
     }

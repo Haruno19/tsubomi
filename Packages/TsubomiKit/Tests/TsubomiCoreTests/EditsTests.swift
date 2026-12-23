@@ -34,6 +34,14 @@ struct EditsTests {
         #expect(layer.isUntouched)
     }
 
+    @Test func saysWhatALayerDoes() {
+        #expect(Layer(.film, [.grainOpacity: 22, .grainSize: 70]).summary == "Grain 22")
+        #expect(Layer(.adjust, [.shadows: 20, .contrast: -8]).summary == "Contrast \u{2212}8, Shadows +20")
+        var crop = Layer(.crop, choice: 3)
+        (crop.crop.isSideways, crop.crop.turns) = (true, 3)
+        #expect(crop.summary == "5:4, Turned \u{2212}90°")
+    }
+
     @Test func aRawFilesOwnRestIsRest() {
         var layer = Layer(.raw)
         layer.set(.kelvin, to: 5500, rest: 4830)
