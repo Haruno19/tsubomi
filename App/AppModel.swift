@@ -30,6 +30,7 @@ import UniformTypeIdentifiers
     private(set) var notice: Notice?
 
     let loupe = Loupe()
+    let tint = ScreenTint()
     private(set) var print: Darkroom.Print?
     /// What `print` is a picture of.
     private var drawn: Darkroom.Request?
@@ -70,6 +71,7 @@ import UniformTypeIdentifiers
         Task {
             for await _ in home.changes() { readConfig() }
         }
+        Task { await tint.watch() }
         // The first picture would wait for the kernels to compile.
         Task { await darkroom.warmUp() }
     }

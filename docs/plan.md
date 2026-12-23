@@ -44,6 +44,7 @@ Each is a table of what Snapseed's film makes of every color, worked out by `Fil
 - Layers on the left, the open tool's settings on the right, the tools along the bottom, in the order the author drags them into. Few buttons, as in Koyomi.
 - **Docked**: the panels stand at the window's edges, parted from the photo by thin lines. **Floating**: the photo has the whole window and the panels are glass over it.
 - A thin strip along the top holds the traffic lights, the photo's name and the few buttons: solid and square when docked, glass when floating. The toolbar is as wide as the window in both.
+- A moon and a sun in the strip say when Night Shift and True Tone are on, since the colors on screen aren't the photo's then. Clicked, they open Displays in System Settings.
 - Pictures stay on the graphics card from drawing to screen, and one that wouldn't change isn't drawn again, as while pulling a crop's corner.
 - The accent is ochre, a gold: `#D9A441` on black, `#8F6414` on white, where the lighter one couldn't be read.
 - The tools are marked with **kanji** (生 切 調 細 色 銀 陰 枠) or with **icons**, always beside their names.

@@ -11,6 +11,7 @@ enum Tune {
     /// After the last change, before the edits are written.
     static let savePause = Duration.milliseconds(600)
     static let noticeStays = Duration.seconds(5)
+    static let tintPause = Duration.seconds(2)
     /// With Shift an arrow goes this many steps.
     static let bigStep = 10.0
 
