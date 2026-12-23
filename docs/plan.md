@@ -23,7 +23,7 @@ Seven, with Snapseed's names, since that's how the author knows them:
 |---|---|
 | KP1 | Kodak Portra 400 |
 | KP2 | Kodak Portra 160 |
-| KE2 | To be confirmed: the author asked for KE1, Kodak E200, and exported KE2 |
+| KE1 | Kodak E200 |
 | FS1 | Fuji Superia 200 |
 | FS2 | Fuji Superia 800 |
 | FP1 | Fuji Pro 400h |
