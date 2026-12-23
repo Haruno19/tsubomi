@@ -1,0 +1,52 @@
+{
+  "fill" : {
+    "solid" : "display-p3:0.97949,0.97213,0.93653,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:0.96484,0.78125,0.27295,1.00000",
+              "display-p3:0.84229,0.49658,0.18005,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.20903024212495058,
+                "y" : -0.03921142489551151
+              },
+              "stop" : {
+                "x" : 0.9128576097534709,
+                "y" : 1.3156044289851605
+              }
+            }
+          },
+          "image-name" : "tsubomi-smooth-tilted.svg",
+          "name" : "tsubomi-smooth-tilted",
+          "position" : {
+            "scale" : 3.35,
+            "translation-in-points" : [
+              -0.0034394806091313512,
+              -21
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.3
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}
