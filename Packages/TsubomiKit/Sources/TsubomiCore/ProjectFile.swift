@@ -132,6 +132,7 @@ public actor ProjectFile {
         var crop: Frame?
         var center: [Double]?
         var curve: String?
+        var channels: [String: String]?
         var shape: Shape?
         var mask: [Touch]?
 
@@ -159,6 +160,11 @@ public actor ProjectFile {
             }
         }
 
+        private static func curve(_ text: String) throws -> Curve {
+            guard let curve = try Curve(points(text)) else { throw Unknown() }
+            return curve
+        }
+
         init(_ layer: Layer) {
             tool = layer.tool.rawValue
             if layer.choice > 0 { choice = layer.tool.choices[layer.choice] }
@@ -170,7 +176,9 @@ public actor ProjectFile {
                 crop = Frame(turns: layer.crop.turns, isSideways: layer.crop.isSideways, rect: [rect.minX, rect.minY, rect.width, rect.height])
             }
             if layer.center != Layer.middle { center = Self.pair(layer.center) }
-            if layer.curve != Curve() { curve = Self.text(layer.curve.points) }
+            curve = layer.curves[.all].map { Self.text($0.points) }
+            let own = layer.curves.filter { $0.key != .all }
+            if !own.isEmpty { channels = Dictionary(uniqueKeysWithValues: own.map { ($0.rawValue, Self.text($1.points)) }) }
             switch layer.mask.shape {
             case .linear(let linear): shape = Shape(from: Self.pair(linear.from), to: Self.pair(linear.to))
             case .circle(let circle): shape = Shape(center: Self.pair(circle.center), radius: Self.short(circle.radius), softness: circle.softness, isOutside: circle.isOutside)
@@ -208,9 +216,10 @@ public actor ProjectFile {
                 layer.crop.isSideways = crop.isSideways
             }
             if let center { layer.center = try Self.point(center) }
-            if let curve {
-                guard let curve = try Curve(Self.points(curve)) else { throw Unknown() }
-                layer.curve = curve
+            if let curve { layer[.all] = try Self.curve(curve) }
+            for (name, curve) in channels ?? [:] {
+                guard let channel = Curve.Channel(rawValue: name), channel != .all else { throw Unknown() }
+                layer[channel] = try Self.curve(curve)
             }
             if let shape {
                 if let from = shape.from, let to = shape.to {

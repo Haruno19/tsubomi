@@ -51,13 +51,31 @@ struct ImagingTests {
         let greys = [13, 64, 128, 191, 242], photo = try Photo(url: Samples.write(Samples.stripes(greys.map { [$0, $0, $0] }), "greys.png", in: Samples.folder()))
         for points in [[(0, 0), (0.5, 0.7), (1, 1)], [(0, 0.15), (1, 0.85)], [(0, 1), (1, 0)], [(0.2, 0), (0.45, 0.3), (0.8, 1)]] {
             var layer = Layer(.curves)
-            layer.curve = try #require(Curve(points.map { CGPoint(x: $0.0, y: $0.1) }))
+            layer[.all] = try #require(Curve(points.map { CGPoint(x: $0.0, y: $0.1) }))
             let after = try await print(photo, [layer])
             for (index, grey) in greys.enumerated() {
-                let wanted = Int((layer.curve.value(at: Double(grey) / 255) * 255).rounded()), there = after[(Double(index) + 0.5) / 5, 0.5]
+                let wanted = Int((layer[.all].value(at: Double(grey) / 255) * 255).rounded()), there = after[(Double(index) + 0.5) / 5, 0.5]
                 #expect(Pixels.far(there, [wanted, wanted, wanted]) <= 2, "\(grey) through \(points): \(there) and not \(wanted)")
             }
         }
+    }
+
+    /// Each color's own curve changes only that color, by as much as it says,
+    /// and the one for all goes over what they made.
+    @Test func aColorsCurveIsOnlyIts() async throws {
+        let colors = [[60, 120, 200], [128, 128, 128], [220, 90, 30]], photo = try Photo(url: Samples.write(Samples.stripes(colors), "colors.png", in: Samples.folder()))
+        var layer = Layer(.curves)
+        layer[.red] = Curve([CGPoint(x: 0, y: 0.1), CGPoint(x: 0.5, y: 0.65), CGPoint(x: 1, y: 1)])!
+        layer[.blue] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 0.7)])!
+        func check(_ after: Pixels, _ all: Curve) {
+            for (index, color) in colors.enumerated() {
+                let wanted = zip([Curve.Channel.red, .green, .blue], color).map { Int((all.value(at: layer[$0].value(at: Double($1) / 255)) * 255).rounded()) }, there = after[(Double(index) + 0.5) / 3, 0.5]
+                #expect(Pixels.far(there, wanted) <= 2, "\(color): \(there) and not \(wanted)")
+            }
+        }
+        check(try await print(photo, [layer]), Curve())
+        layer[.all] = Curve([CGPoint(x: 0, y: 0.05), CGPoint(x: 0.4, y: 0.3), CGPoint(x: 1, y: 0.95)])!
+        check(try await print(photo, [layer]), layer[.all])
     }
 
     /// Lighter than white there's still something, for a later layer to bring
@@ -66,12 +84,17 @@ struct ImagingTests {
         let photo = try Photo(url: Samples.write(Samples.stripes([[215, 215, 215], [250, 250, 250]]), "light.png", in: Samples.folder()))
         let lighter = Layer(.adjust, [.highlights: 100]), darker = Layer(.adjust, [.brightness: -100])
         var middle = Layer(.curves), white = Layer(.curves)
-        middle.curve = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 0.5, y: 0.6), CGPoint(x: 1, y: 1)])!
-        white.curve = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 0.8)])!
+        middle[.all] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 0.5, y: 0.6), CGPoint(x: 1, y: 1)])!
+        white[.all] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 0.8)])!
         let without = try await print(photo, [lighter, darker]), with = try await print(photo, [lighter, middle, darker]), capped = try await print(photo, [lighter, white])
         #expect(try await print(photo, [lighter]).light(0.25, 0.5) == 765)
         #expect(Pixels.far(without[0.25, 0.5], with[0.25, 0.5]) <= 2 && Pixels.far(without[0.75, 0.5], with[0.75, 0.5]) <= 2)
         for x in [0.25, 0.75] { #expect(Pixels.far(capped[x, 0.5], [204, 204, 204]) <= 2) }
+        // With one color's white made darker, it all has the tint white has.
+        var red = Layer(.curves)
+        red[.red] = white[.all]
+        let tinted = try await print(photo, [lighter, red])
+        for x in [0.25, 0.75] { #expect(Pixels.far(tinted[x, 0.5], [204, 255, 255]) <= 2) }
     }
 
     /// Teal, clay, wood and wall, and what Snapseed made of them in a photo.

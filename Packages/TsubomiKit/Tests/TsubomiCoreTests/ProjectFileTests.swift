@@ -13,7 +13,8 @@ struct ProjectFileTests {
     /// Everything there is to save.
     private var full: Edits {
         var raw = Layer(.raw), adjust = Layer(.adjust), color = Layer(.color), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3), vignette = Layer(.vignette, [.vignette: -40]), curves = Layer(.curves)
-        curves.curve = Curve([CGPoint(x: 0, y: 0.05), CGPoint(x: 0.3333, y: 0.4), CGPoint(x: 1, y: 0.96)])!
+        curves[.all] = Curve([CGPoint(x: 0, y: 0.05), CGPoint(x: 0.3333, y: 0.4), CGPoint(x: 1, y: 0.96)])!
+        curves[.blue] = Curve([CGPoint(x: 0, y: 0.1), CGPoint(x: 1, y: 1)])!
         vignette.center = CGPoint(x: 0.3125, y: 0.7)
         // At the usual rest, but the file's own is another.
         raw.set(.kelvin, to: 5500, rest: 4830)
@@ -35,7 +36,7 @@ struct ProjectFileTests {
         let edits = full, back = try ProjectFile.decode(ProjectFile.encode(edits, of: "a.jpg"), named: "a").edits
         #expect(back.layers.count == 8)
         for (a, b) in zip(edits.layers, back.layers) {
-            #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop && a.center == b.center && a.curve == b.curve)
+            #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop && a.center == b.center && a.curves == b.curves)
         }
     }
 
@@ -122,6 +123,7 @@ struct ProjectFileTests {
         for text in ["", "{}", #"{"version": 1, "layers": [{"tool": "glow"}]}"#, #"{"version": 1, "layers": [{"tool": "adjust", "values": {"glow": 1}}]}"#,
                      #"{"version": 2, "layers": [{"tool": "adjust", "shape": {"radius": 0.2}}]}"#, #"{"version": 2, "layers": [{"tool": "curves", "curve": "0,0"}]}"#,
                      #"{"version": 2, "layers": [{"tool": "curves", "curve": "0,0 0.5,0.4 0.5,0.6 1,1"}]}"#, #"{"version": 2, "layers": [{"tool": "curves", "curve": "0,0 1,x"}]}"#,
+                     #"{"version": 2, "layers": [{"tool": "curves", "channels": {"cyan": "0,0 1,1"}}]}"#, #"{"version": 2, "layers": [{"tool": "curves", "channels": {"red": "1,1"}}]}"#,
                      #"{"version": 1, "layers": [{"tool": "crop", "crop": {"turns": 0, "isSideways": false, "rect": [0, 0, 3, 1]}}]}"#] {
             #expect(throws: TsubomiError.unreadableProject(file: "a")) { try ProjectFile.decode(Data(text.utf8), named: "a") }
         }

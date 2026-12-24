@@ -2,10 +2,16 @@ import CoreGraphics
 
 /// How light each tone comes out: a smooth line through a few points, where x
 /// is how light it is and y how light it becomes. Both go from 0, black, to 1.
-///
-/// Only one, for the three colors together: tinting the shadows or the
-/// highlights is what Color is for.
 public struct Curve: Equatable, Sendable {
+    /// What a curve is for: the three colors together, or one of them. Color
+    /// tints the shadows without making them lighter; more red in them here
+    /// is more light, too, and at any tone.
+    public enum Channel: String, CaseIterable, Sendable {
+        case all, red, green, blue
+
+        public var name: String { rawValue.capitalized }
+    }
+
     /// From the left. The first and the last are its ends, always there.
     public private(set) var points = ends
     private static let ends = [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 1)]

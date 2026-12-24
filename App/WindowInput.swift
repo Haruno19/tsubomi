@@ -119,7 +119,7 @@ final class WindowInput {
             if notches != 0 { model.nudge(min(max(notches, -3), 3), isBig: false) }
             return
         }
-        if case .point(let point) = focus {
+        if case .point(_, let point) = focus {
             if event.phase == .began { model.note() }
             model.move(point, by: CGSize(width: across / Tune.settingLine, height: up / Tune.settingLine))
         }

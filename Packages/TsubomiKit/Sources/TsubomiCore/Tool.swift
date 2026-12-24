@@ -48,13 +48,14 @@ public enum Tool: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// What there is to set, top to bottom. A curve's points are its layer's.
+    /// What there is to set, top to bottom. A curve's points are its layer's,
+    /// and the choice above them is of a channel.
     public var items: [Item] {
         switch self {
         case .raw: dials(.exposure, .recovery, .kelvin, .tint, .noise, .rawSharpness)
         case .crop: [.choice] + dials(.straighten, .vertical, .horizontal)
         case .adjust: dials(.brightness, .contrast, .saturation, .ambiance, .highlights, .shadows, .temperature)
-        case .curves: []
+        case .curves: [.choice]
         case .details: dials(.structure, .sharpness)
         case .color: [.tint(.highlights), .tint(.shadows), .tint(.midtones)] + dials(.balance)
         case .film: [.choice] + dials(.strength, .grainOpacity, .grainSize, .grainTexture)
@@ -72,7 +73,7 @@ public enum Item: Hashable, Sendable {
     case tint(Zone)
     case dial(Dial)
     /// Of a curve, from the left.
-    case point(Int)
+    case point(Curve.Channel, Int)
 }
 
 /// Which part of the light a tint goes to.

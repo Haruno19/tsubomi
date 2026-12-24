@@ -8,7 +8,7 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 |---|---|---|
 | **Raw** | once, first | Exposure, highlight recovery, temperature, tint, noise reduction, sharpening. Only there for RAW files |
 | **Adjust** | layer | Brightness, contrast, saturation, ambiance, highlights, shadows, temperature |
-| **Curves** | layer | How light each tone comes out, from black to white, as a line pulled up or down at any point |
+| **Curves** | layer | How light each tone comes out, from black to white, as a line pulled up or down at any point: one for the three colors together, and one each for red, green and blue |
 | **Details** | layer | Structure, sharpness |
 | **Color** | layer | Color grading: a tint each for shadows, midtones and highlights, and the balance between them |
 | **Film** | layer | A film and its strength; grain, with size, opacity and texture |
@@ -36,10 +36,11 @@ Each is a table of what Snapseed's film makes of every color, worked out by `Fil
 
 ### Curves
 
-One line, for the three colors together. Color can't do its job: a tint there never makes anything lighter or darker, and there are only three of them. But separate lines for red, green and blue would do Color's, so there are none.
+A line for the three colors together, and one each for red, green and blue, which come before it. Color can't do their job: a tint there goes to the shadows, the midtones or the highlights, and never makes anything lighter or darker. Here one color is made lighter or darker, at any tone.
 
 - The line starts straight. Pressed, it gets a point there, to be dragged; a double click takes a point away, or puts an end back in its corner. A point catches where the tone is as it was.
 - Between two points it never goes past either, so lifting the midtones doesn't cut off the highlights.
+- One line is chosen at a time, and the others show behind it in their colors once they aren't straight.
 - The points are chosen and moved with the arrows and with two fingers, as settings are.
 
 ## Layers

@@ -87,6 +87,15 @@ struct Palette: Equatable {
     /// Ochre. On white the lighter one couldn't be read. The same two are in
     /// the assets, for what macOS draws.
     var accent: Color { isBlack ? Color(0xD9A441) : Color(0x8F6414) }
+    /// Of a curve's line. As with the accent, darker on white.
+    func color(of channel: Curve.Channel) -> Color {
+        switch channel {
+        case .all: ink
+        case .red: isBlack ? Color(0xE8705C) : Color(0xB23A28)
+        case .green: isBlack ? Color(0x7CBF74) : Color(0x3B7A35)
+        case .blue: isBlack ? Color(0x6E9CEB) : Color(0x2C5DB8)
+        }
+    }
 }
 
 extension Color {

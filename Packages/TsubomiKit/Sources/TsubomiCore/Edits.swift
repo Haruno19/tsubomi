@@ -84,7 +84,8 @@ public struct Layer: Identifiable, Equatable, Sendable {
     public private(set) var tints: [Zone: CGPoint] = [:]
     public var mask = Mask()
     public var crop = Crop()
-    public var curve = Curve()
+    /// Only what was changed. The three colors' own come before the one for all.
+    public private(set) var curves: [Curve.Channel: Curve] = [:]
     /// Of the vignette, in the whole photo: from 0 to 1, from the top left.
     public var center = middle
     public static let middle = CGPoint(x: 0.5, y: 0.5)
@@ -111,6 +112,11 @@ public struct Layer: Identifiable, Equatable, Sendable {
         set { tints[zone] = newValue == .zero ? nil : newValue }
     }
 
+    public subscript(channel: Curve.Channel) -> Curve {
+        get { curves[channel] ?? Curve() }
+        set { curves[channel] = newValue == Curve() ? nil : newValue }
+    }
+
     /// From -1 to 1, or from 0.
     public func amount(_ dial: Dial) -> Double { self[dial] / 100 }
 
@@ -132,15 +138,17 @@ public struct Layer: Identifiable, Equatable, Sendable {
 
     public static let usualGrain = 25.0
 
-    /// Everything the arrows go through, top to bottom, or a curve's points
-    /// from the left.
-    public var items: [Item] { tool == .curves ? curve.points.indices.map(Item.point) : tool.items }
+    /// Everything the arrows go through, top to bottom, and then a curve's
+    /// points from the left.
+    public func items(of channel: Curve.Channel) -> [Item] {
+        tool.items + (tool == .curves ? self[channel].points.indices.map { .point(channel, $0) } : [])
+    }
 
     public var ratio: Crop.Ratio { Crop.Ratio(rawValue: choice) ?? .free }
 
     /// It was opened and nothing was done with it. A mask alone counts, or it
     /// would go away while its layer is still being thought about.
-    public var isUntouched: Bool { values.isEmpty && choice == 0 && tints.isEmpty && mask.isEmpty && crop == Crop() && curve.isStraight && center == Self.middle }
+    public var isUntouched: Bool { values.isEmpty && choice == 0 && tints.isEmpty && mask.isEmpty && crop == Crop() && curves.values.allSatisfy(\.isStraight) && center == Self.middle }
 
     /// What it does, in the few words there's room for.
     public var summary: String {
@@ -151,7 +159,10 @@ public struct Layer: Identifiable, Equatable, Sendable {
         } else if choice > 0 {
             words.append(film?.name ?? tool.choices[choice])
         }
-        words += curve.points.indices.filter(curve.isMoved).map { curve.points[$0].tones }
+        for channel in Curve.Channel.allCases {
+            let curve = self[channel], moved = curve.points.indices.filter(curve.isMoved).map { curve.points[$0].tones }
+            if let first = moved.first { words += [(channel == .all ? "" : channel.name + " ") + first] + moved.dropFirst() }
+        }
         words += Zone.allCases.filter { tints[$0] != nil }.map(\.name)
         for case .dial(let dial) in tool.items where values[dial] != nil {
             // Away from its section "Opacity" says nothing, and the rest of

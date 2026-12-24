@@ -44,6 +44,9 @@ extension UTType {
     /// The brush's settings, kept from one mask to the next.
     private(set) var brush = Layer(.adjust)
 
+    /// Which of a layer's curves is on the graph.
+    private(set) var channel = Curve.Channel.all
+
     enum Hand: CaseIterable { case brush, linear, circle }
     var isMasking: Bool { hand != nil }
     var isPainting: Bool { hand == .brush }
@@ -420,7 +423,7 @@ extension UTType {
     }
 
     private func select(_ id: Layer.ID) {
-        selected = id
+        (selected, channel) = (id, .all)
         focus = items.first
         loupe.makeRoom(layer?.tool == .crop)
     }
@@ -543,29 +546,31 @@ extension UTType {
 
     // MARK: Curves
 
+    var curve: Curve { layer?[channel] ?? Curve() }
+
+    func choose(_ channel: Curve.Channel) { (self.channel, focus) = (channel, .choice) }
+
     /// Takes the point there is, or puts one on the line. `nil` when there's
     /// no room for another.
     func take(_ point: Int?, at tone: Double) -> Int? {
         note()
-        var curve = layer?.curve ?? Curve()
+        var curve = curve
         guard let point = point ?? curve.add(at: tone) else { return nil }
-        change { $0.curve = curve }
-        focus = .point(point)
+        change { $0[channel] = curve }
+        focus = .point(channel, point)
         return point
     }
 
     /// Up is lighter.
     func move(_ point: Int, by travel: CGSize) {
-        change { layer in
-            guard layer.curve.points.indices.contains(point) else { return }
-            let from = layer.curve.points[point]
-            layer.curve.move(point, to: CGPoint(x: from.x + travel.width, y: from.y + travel.height))
-        }
+        guard curve.points.indices.contains(point) else { return }
+        let from = curve.points[point]
+        change { $0[channel].move(point, to: CGPoint(x: from.x + travel.width, y: from.y + travel.height)) }
     }
 
     func reset(_ point: Int) {
         note()
-        change { $0.curve.reset(point) }
+        change { $0[channel].reset(point) }
         if let focus, !items.contains(focus) { self.focus = items.last }
     }
 
@@ -598,7 +603,7 @@ extension UTType {
         case .brush: [.dial(.maskSize), .dial(.maskSoftness), .dial(.maskStrength)]
         case .linear: []
         case .circle: outline.open?.shape == .circle ? [.dial(.maskSize), .dial(.maskSoftness)] : []
-        case nil: layer?.items ?? []
+        case nil: layer?.items(of: channel) ?? []
         }
     }
 
@@ -665,13 +670,16 @@ extension UTType {
     func nudge(_ sign: Double, isBig: Bool) {
         guard let layer, let focus else { return }
         switch focus {
+        case .choice where layer.tool == .curves:
+            let channels = Curve.Channel.allCases, index = channels.firstIndex(of: channel)! + Int(sign)
+            if channels.indices.contains(index) { choose(channels[index]) }
         case .choice:
             let choice = layer.choice + Int(sign)
             if layer.tool.choices.indices.contains(choice) { choose(choice) }
         case .dial(let dial):
             note(focus)
             set(dial, to: value(of: dial) + sign * dial.step * (isBig ? Tune.bigStep : 1))
-        case .point(let point):
+        case .point(_, let point):
             note(focus)
             move(point, by: CGSize(width: 0, height: sign * Tune.toneStep * (isBig ? Tune.bigStep : 1)))
         case .tint(let zone):

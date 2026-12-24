@@ -38,7 +38,7 @@ struct Kernels: Sendable {
             return run("adjust", over: image, [blurred(image, 0.02), layer.amount(.brightness), layer.amount(.contrast), layer.amount(.saturation), layer.amount(.ambiance),
                                                layer.amount(.highlights), layer.amount(.shadows), layer.amount(.temperature)])
         case .curves:
-            return run("curve", over: image, [layer.curve.apply(to: image), layer.curve.value(at: 1)])
+            return run("curves", over: image, [layer.applyCurves(to: image), layer.white])
         case .details:
             return run("details", over: image, [blurred(image, 0.012), blurred(image, 0.0006), layer.amount(.structure), layer.amount(.sharpness)])
         case .color:
@@ -130,12 +130,13 @@ struct Kernels: Sendable {
         return float4(light(c), s.a);
     }
 
-    // A curve knows what's between black and white. What's lighter than white
+    // Curves know what's between black and white. What's lighter than white
     // stays so, for another layer to bring back, unless white was made darker:
-    // then nothing is to be lighter than it.
-    [[stitchable]] float4 curve(sample_t s, sample_t curved, float white) {
+    // then nothing is to be lighter than it, in any color, or what is would
+    // have another tint than white's.
+    [[stitchable]] float4 curves(sample_t s, sample_t curved, float3 white) {
         float3 c = encoded(s.rgb);
-        return float4(decoded(encoded(curved.rgb) + min(c, 0.0) + (white < 1 ? 0.0 : max(c - 1, 0.0))), s.a);
+        return float4(decoded(encoded(curved.rgb) + min(c, 0.0) + (any(white < 1) ? float3(0) : max(c - 1, 0.0))), s.a);
     }
 
     [[stitchable]] float4 details(sample_t s, sample_t wide, sample_t fine, float structure, float sharpness) {

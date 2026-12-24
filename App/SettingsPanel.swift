@@ -42,10 +42,14 @@ struct SettingsPanel: View {
             }
             .frame(maxWidth: .infinity).padding(.bottom, 10)
         }
-        if layer.tool == .curves { CurveGraph(model: model) }
         ForEach(layer.tool.items, id: \.self) { item in
             switch item {
-            case .choice: if layer.tool == .film { Films(model: model, layer: layer) } else { Choices(model: model, layer: layer) }
+            case .choice:
+                switch layer.tool {
+                case .film: Films(model: model, layer: layer)
+                case .curves: CurveGraph(model: model)
+                default: Choices(model: model, layer: layer)
+                }
             case .tint, .point: EmptyView()
             case .dial(let dial):
                 if dial == .grainOpacity { section("Grain") }
@@ -323,7 +327,8 @@ private struct Wheel: View {
 }
 
 /// How light each tone comes out: black at the left, white at the right, and
-/// lighter upwards. Pressed where it has no point, it gets one.
+/// lighter upwards. Pressed where it has no point, it gets one. The curves that
+/// aren't chosen show behind the one that is.
 private struct CurveGraph: View {
     let model: AppModel
     @Environment(\.palette) private var palette
@@ -336,13 +341,27 @@ private struct CurveGraph: View {
     }
 
     private let side = Tune.settingLine
-    private var curve: Curve { model.layer?.curve ?? Curve() }
-    private var chosen: Int? { if case .point(let point) = model.focus, curve.points.indices.contains(point) { point } else { nil } }
+    private var curve: Curve { model.curve }
+    private var chosen: Int? { if case .point(_, let point) = model.focus, curve.points.indices.contains(point) { point } else { nil } }
 
     private func place(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x * side, y: (1 - point.y) * side) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 1) {
+                ForEach(Curve.Channel.allCases, id: \.self) { channel in
+                    let isChosen = channel == model.channel
+                    Text(channel.name).font(.system(size: 11.5, weight: isChosen ? .medium : .regular))
+                        .foregroundStyle(isChosen ? (model.focus == .choice ? palette.accent : palette.ink) : palette.dim)
+                        .padding(.horizontal, 8).frame(height: 25)
+                        .background(isChosen ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
+                        .contentShape(.rect)
+                        .onTapGesture { model.choose(channel) }
+                        .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { model.choose(channel) }
+                }
+            }
+            .padding(.leading, -6)
             ZStack {
                 Canvas { canvas, _ in
                     var quarters = Path()
@@ -352,17 +371,22 @@ private struct CurveGraph: View {
                     }
                     canvas.stroke(quarters, with: .color(palette.rule), lineWidth: 0.5)
                     canvas.stroke(Path { $0.move(to: place(.zero)); $0.addLine(to: place(CGPoint(x: 1, y: 1))) }, with: .color(palette.track), lineWidth: 1)
-                    let tones = stride(from: 0, through: side, by: 1).map { place(CGPoint(x: $0 / side, y: curve.value(at: $0 / side))) }
-                    canvas.stroke(Path { $0.addLines(tones) }, with: .color(palette.ink), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                    // The one that's chosen over the others.
+                    for channel in Curve.Channel.allCases.filter({ $0 != model.channel }) + [model.channel] {
+                        let isChosen = channel == model.channel, curve = isChosen ? curve : model.layer?[channel] ?? Curve()
+                        guard isChosen || !curve.isStraight else { continue }
+                        let tones = stride(from: 0, through: side, by: 1).map { place(CGPoint(x: $0 / side, y: curve.value(at: $0 / side))) }
+                        canvas.stroke(Path { $0.addLines(tones) }, with: .color(palette.color(of: channel).opacity(isChosen ? 1 : 0.7)), style: StrokeStyle(lineWidth: isChosen ? 1.5 : 1, lineJoin: .round))
+                    }
                 }
                 Rectangle().strokeBorder(palette.rule, lineWidth: 1)
                 ForEach(curve.points.indices, id: \.self) { index in
-                    Circle().fill(index == chosen ? palette.accent : palette.ink).strokeBorder(palette.surface, lineWidth: 2).frame(width: 12, height: 12)
+                    Circle().fill(index == chosen ? palette.accent : palette.color(of: model.channel)).strokeBorder(palette.surface, lineWidth: 2).frame(width: 12, height: 12)
                         .accessibilityElement()
                         .accessibilityLabel("\(name(of: index)) at \(Int((curve.points[index].x * 100).rounded()))")
                         .accessibilityValue("\(Int((curve.points[index].y * 100).rounded()))")
                         .accessibilityAdjustableAction { way in
-                            model.note(.point(index))
+                            model.note(.point(model.channel, index))
                             model.move(index, by: CGSize(width: 0, height: (way == .increment ? 1 : -1) * Tune.toneStep * 5))
                         }
                         .position(place(curve.points[index]))
@@ -380,7 +404,7 @@ private struct CurveGraph: View {
             }
             .font(.system(size: 12.5))
             if curve.isStraight {
-                Text("Pull the line up for lighter, down for darker. A double click takes a point away.").font(.system(size: 11.5)).foregroundStyle(palette.dim)
+                Text("Pull the line up for \(model.channel == .all ? "lighter, down for darker" : "more \(model.channel.rawValue), down for less"). A double click takes a point away.").font(.system(size: 11.5)).foregroundStyle(palette.dim)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -404,7 +428,7 @@ private struct CurveGraph: View {
         // It catches where the tone is as it was.
         let isCaught = !curve.isEnd(point) && abs(to.x - to.y) * side <= Tune.markHold / 2, old = curve.points[point]
         if isCaught { to.y = to.x }
-        model.change { $0.curve.move(point, to: to) }
+        model.change { $0[model.channel].move(point, to: to) }
         if isCaught, old.x != old.y { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
     }
 }

@@ -54,18 +54,26 @@ struct CurveTests {
 
     @Test func puttingPointsBackLeavesNothing() throws {
         var layer = Layer(.curves)
-        #expect(layer.isUntouched && layer.items == [.point(0), .point(1)])
-        #expect(layer.curve.add(at: 0.5) == 1)
+        #expect(layer.isUntouched && layer.items(of: .all) == [.choice, .point(.all, 0), .point(.all, 1)])
+        #expect(layer[.all].add(at: 0.5) == 1)
         // It does nothing yet.
-        #expect(layer.isUntouched && layer.items.count == 3 && layer.summary.isEmpty)
-        layer.curve.move(1, to: CGPoint(x: 0.5, y: 0.62))
-        layer.curve.move(0, to: CGPoint(x: 0, y: 0.08))
+        #expect(layer.isUntouched && layer.items(of: .all).count == 4 && layer.items(of: .red).count == 3 && layer.summary.isEmpty)
+        layer[.all].move(1, to: CGPoint(x: 0.5, y: 0.62))
+        layer[.all].move(0, to: CGPoint(x: 0, y: 0.08))
         #expect(!layer.isUntouched && layer.summary == "0 → 8, 50 → 62")
-        layer.curve.reset(1)
-        layer.curve.reset(0)
-        #expect(layer.isUntouched && layer.curve == Curve())
+        layer[.all].reset(1)
+        layer[.all].reset(0)
+        #expect(layer.isUntouched && layer[.all] == Curve())
+        // One color's is as much of a change as all of them.
+        layer[.green].move(0, to: CGPoint(x: 0, y: 0.05))
+        layer[.green].move(1, to: CGPoint(x: 1, y: 0.9))
+        layer[.all].move(1, to: CGPoint(x: 1, y: 0.95))
+        #expect(!layer.isUntouched && layer.summary == "100 → 95, Green 0 → 5, 100 → 90")
+        layer[.green] = Curve()
+        layer[.all] = Curve()
+        #expect(layer.isUntouched && layer.curves.isEmpty)
         // An end moved along the straight line isn't at rest: it cuts off the tones past it.
-        layer.curve.move(0, to: CGPoint(x: 0.1, y: 0.1))
+        layer[.all].move(0, to: CGPoint(x: 0.1, y: 0.1))
         #expect(!layer.isUntouched)
     }
 }
