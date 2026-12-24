@@ -89,6 +89,24 @@ struct ProjectFileTests {
         }
     }
 
+    /// The README describes the file for whoever wants to read one: its example
+    /// is one Tsubomi would write, and its table has every name there is.
+    @Test func readmeIsRight() throws {
+        let file = URL(filePath: #filePath), root = (0..<5).reduce(file) { url, _ in url.deletingLastPathComponent() }
+        let text = try String(contentsOf: root.appending(path: "README.md"), encoding: .utf8)
+        let example = try Data(#require(text.split(separator: "```json\n").dropFirst().first?.split(separator: "```").first).utf8)
+        let (edits, photo) = try ProjectFile.decode(example, named: "README")
+        let written = try ProjectFile.encode(edits, of: #require(photo))
+        #expect(try JSONSerialization.jsonObject(with: written) as? NSDictionary == JSONSerialization.jsonObject(with: example) as? NSDictionary)
+        #expect(edits.layers.map(\.tool) == [.raw, .adjust, .color, .film, .vignette, .crop, .frame])
+        for tool in Tool.allCases {
+            let row = try #require(text.split(separator: "\n").first { $0.hasPrefix("| `\(tool.rawValue)` | `") })
+            let named = Set(row.matches(of: /`([^`]+)`/).map { String($0.1) }).subtracting([tool.rawValue])
+            let dials = tool.items.compactMap { if case .dial(let dial) = $0 { dial.rawValue } else { nil } }
+            #expect(named == Set(dials + tool.choices.dropFirst()).subtracting([tool.rawValue]), "\(tool.rawValue)")
+        }
+    }
+
     /// It was British at first.
     @Test func colorByItsOldName() throws {
         #expect(try ProjectFile.decode(Data(#"{"version": 1, "layers": [{"tool": "colour", "values": {"balance": 5}}]}"#.utf8), named: "a").edits.layers.map(\.tool) == [.color])
