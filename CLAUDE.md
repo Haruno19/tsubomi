@@ -17,7 +17,7 @@ The app works, films included. The sketch in `Sketches/` is finished: where it a
 ## Working agreements
 
 - Commit directly on `main`, one commit per coherent step, saying what changed and why. Push only when asked.
-- The author's photos never go in the repository. The sketches draw a made-up one, or open the path they're given.
+- The author's photos never go in the repository, except in the screenshot they chose for the README. The sketches draw a made-up one, or open the path they're given.
 - When something in the plan changes, change `docs/plan.md` with it.
 
 ## Code conventions
