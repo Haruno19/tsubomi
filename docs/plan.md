@@ -101,6 +101,7 @@ The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any oth
 
 - Photos stay in their folders, external drives included. There's no library.
 - `⌘S` saves a project, `IMG_1234.tsubomi`: the photo as it was taken, its layers, and a picture for the Finder. It's one file to the Finder, holds all it needs, and opens with its layers as they were left. The first time it asks where.
+- macOS opens projects in Tsubomi, since the app says they're its own: there's nothing to ask on the first launch. Their icon is a page with the app's on it, or the edited photo where the Finder shows previews.
 - `⌘E` exports a finished JPEG or PNG, and nothing beside it.
 - Nothing is written unless it's asked for. Quitting, closing the window or opening another photo asks first about edits that would be lost: those neither saved nor exported, and in a project those not saved.
 - RAW is read by macOS. The author's camera is a Panasonic Lumix LX5, which macOS 27.2 lists as supported.
