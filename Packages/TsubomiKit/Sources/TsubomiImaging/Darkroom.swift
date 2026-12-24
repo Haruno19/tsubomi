@@ -216,7 +216,7 @@ public actor Darkroom {
 
     // MARK: Exporting
 
-    /// A small one of the finished photo, for the Finder.
+    /// A small one of the finished photo, for Quick Look.
     public func thumbnail(_ photo: Photo, _ edits: Edits) throws -> Data? {
         turn(to: photo)
         let request = Request(edits), image = try finish(source(photo, request, side: Self.previewSide), request)

@@ -8,7 +8,7 @@ import Foundation
 ///     IMG_1234.tsubomi
 ///         IMG_1234.RW2              the photo, as it was
 ///         edits.json                its layers
-///         QuickLook/Thumbnail.jpg   how it looks, for the Finder
+///         QuickLook/Thumbnail.jpg   how it looks, for Quick Look
 ///
 /// With the photo in it, it can be moved or sent anywhere, whatever happens to
 /// the first one. That costs next to nothing: on the same drive macOS shares
