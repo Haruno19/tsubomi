@@ -108,6 +108,10 @@ The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any oth
 - Nothing is written unless it's asked for. Quitting, closing the window or opening another photo asks first about edits that would be lost: those neither saved nor exported, and in a project those not saved.
 - RAW is read by macOS. The author's camera is a Panasonic Lumix LX5, which macOS 27.2 lists as supported.
 
+## Releases
+
+`Tsubomi-<version>.dmg`, made by `Release/make-dmg.sh` with Apple's own tools and attached to a GitHub release tagged with the bare version, as for Kuri and Koyomi. Only for Apple silicon, and not notarized: the first launch takes an extra step, which the README explains.
+
 ## Later
 
 - Curves.
