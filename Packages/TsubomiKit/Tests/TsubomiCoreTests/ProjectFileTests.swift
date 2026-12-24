@@ -12,7 +12,8 @@ struct ProjectFileTests {
 
     /// Everything there is to save.
     private var full: Edits {
-        var raw = Layer(.raw), adjust = Layer(.adjust), color = Layer(.color), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3)
+        var raw = Layer(.raw), adjust = Layer(.adjust), color = Layer(.color), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3), vignette = Layer(.vignette, [.vignette: -40])
+        vignette.center = CGPoint(x: 0.3125, y: 0.7)
         // At the usual rest, but the file's own is another.
         raw.set(.kelvin, to: 5500, rest: 4830)
         raw.set(.exposure, to: -0.35)
@@ -24,14 +25,14 @@ struct ProjectFileTests {
         crop.crop.turns = 1
         crop.crop.rect = CGRect(x: 0.1, y: 0, width: 1 / 3, height: 1)
         frame.set(.width, to: 14)
-        return Edits([raw, adjust, color, film, crop, frame])
+        return Edits([raw, adjust, color, film, vignette, crop, frame])
     }
 
     @Test func comesBackAsItWas() throws {
         let edits = full, back = try ProjectFile.decode(ProjectFile.encode(edits, of: "a.jpg"), named: "a").edits
-        #expect(back.layers.count == 6)
+        #expect(back.layers.count == 7)
         for (a, b) in zip(edits.layers, back.layers) {
-            #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop)
+            #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop && a.center == b.center)
         }
     }
 
@@ -44,14 +45,14 @@ struct ProjectFileTests {
         let moved = folder.appending(path: "Elsewhere.tsubomi")
         try FileManager.default.moveItem(at: project, to: moved)
         let contents = try await file.open(moved)
-        #expect(try contents.edits.layers.count == 6 && !contents.isLoose && Data(contentsOf: contents.photo) == Data("a photo".utf8))
+        #expect(try contents.edits.layers.count == 7 && !contents.isLoose && Data(contentsOf: contents.photo) == Data("a photo".utf8))
         #expect(try moved.resourceValues(forKeys: [.isPackageKey]).isPackage == true)
         // Again, from inside itself, with a layer that was opened and not touched.
         try await file.update(moved, Edits([Layer(.vignette, [.vignette: 5]), Layer(.adjust)]), of: contents.photo, thumbnail: nil)
         #expect(try await file.open(moved).edits.layers.map(\.tool) == [.vignette])
         // And over another one.
         try await file.create(moved, full, of: contents.photo, thumbnail: nil)
-        #expect(try await file.open(moved).edits.layers.count == 6)
+        #expect(try await file.open(moved).edits.layers.count == 7)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["Elsewhere.tsubomi"])
     }
 

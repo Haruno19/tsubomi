@@ -111,6 +111,7 @@ public actor ProjectFile {
         var values: [String: Double]?
         var tints: [String: [Double]]?
         var crop: Frame?
+        var center: [Double]?
         var mask: [Touch]?
 
         struct Frame: Codable { var turns: Int, isSideways: Bool, rect: [Double] }
@@ -130,6 +131,7 @@ public actor ProjectFile {
                 // Not shortened: a crop is exact.
                 crop = Frame(turns: layer.crop.turns, isSideways: layer.crop.isSideways, rect: [rect.minX, rect.minY, rect.width, rect.height])
             }
+            if layer.center != Layer.middle { center = [Self.short(layer.center.x), Self.short(layer.center.y)] }
             if !layer.mask.isEmpty {
                 mask = layer.mask.map { stroke in
                     Touch(radius: Self.short(stroke.radius), softness: stroke.softness, strength: stroke.strength, isErasing: stroke.isErasing,
@@ -161,6 +163,10 @@ public actor ProjectFile {
                 layer.crop.rect = rect
                 layer.crop.turns = crop.turns
                 layer.crop.isSideways = crop.isSideways
+            }
+            if let center {
+                guard center.count == 2 else { throw Unknown() }
+                layer.center = CGPoint(x: center[0], y: center[1])
             }
             layer.mask = try (mask ?? []).map { touch in
                 let points = try touch.points.split(separator: " ").map { pair in

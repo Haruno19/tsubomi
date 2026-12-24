@@ -14,10 +14,6 @@ public actor Darkroom {
     /// More than a 14-inch window shows at once.
     public static let previewSide: CGFloat = 2400
     private static let thumbnailSide: CGFloat = 1024
-    /// The frame's widest, of the photo's long side.
-    private static let widestFrame = 0.25
-    /// How far a perspective at 100 pulls a side, of its length.
-    private static let furthestTilt = 0.22
     private static let maskTint = CIColor(red: 0.9, green: 0.22, blue: 0.16)
 
     private let context: CIContext
@@ -173,7 +169,7 @@ public actor Darkroom {
         return blend.outputImage?.cropped(to: back.extent) ?? image
     }
 
-    // MARK: Shape
+    // MARK: Placement
 
     /// Quarter turns, then perspective, then the small turn. The photo is
     /// made larger by as much as it takes to still cover its own place, so
@@ -185,7 +181,7 @@ public actor Darkroom {
             image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
         }
         let extent = image.extent
-        let tilt = layer.amount(.vertical) * Self.furthestTilt * extent.width, swing = layer.amount(.horizontal) * Self.furthestTilt * extent.height
+        let tilt = layer.amount(.vertical) * Placement.furthestTilt * extent.width, swing = layer.amount(.horizontal) * Placement.furthestTilt * extent.height
         if tilt != 0 || swing != 0 {
             let warp = CIFilter.perspectiveTransform()
             warp.inputImage = image
@@ -211,7 +207,7 @@ public actor Darkroom {
     }
 
     private func frame(_ image: CIImage, _ layer: Layer) -> CIImage {
-        let width = (max(image.extent.width, image.extent.height) * layer.amount(.width) * Self.widestFrame).rounded()
+        let width = (max(image.extent.width, image.extent.height) * layer.amount(.width) * Placement.widestFrame).rounded()
         guard layer.choice > 0, width > 0 else { return image }
         let whole = image.extent.insetBy(dx: -width, dy: -width)
         return image.composited(over: CIImage(color: layer.choice == 1 ? .black : .white).cropped(to: whole))

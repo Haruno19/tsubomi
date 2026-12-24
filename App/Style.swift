@@ -61,6 +61,7 @@ enum Tune {
     /// screen and not on the photo, so closer means finer.
     static let leastBrush: CGFloat = 4
     static let brushReach: CGFloat = 120
+    static let centerHandle: CGFloat = 22
     /// How near a crop's corner or side takes hold of it.
     static let handleReach: CGFloat = 18
 }

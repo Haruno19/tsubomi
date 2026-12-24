@@ -27,6 +27,7 @@ struct PhotoView: View {
                 ZStack {
                     picture(print, frame.size)
                         .overlay { if model.isWhole { CropFrame(model: model) } }
+                        .overlay { if model.outline.open?.tool == .vignette, !model.isPainting, model.look == .edited { CenterHandle(model: model) } }
                         .contentShape(.rect)
                         .gesture(paint(on: frame), isEnabled: model.isPainting)
                         .pointerVisibility(model.isPainting ? .hidden : .automatic)
@@ -193,6 +194,55 @@ private struct Pointer: NSViewRepresentable {
         override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
         override func mouseMoved(with event: NSEvent) { moved(convert(event.locationInWindow, from: nil)) }
         override func mouseExited(with event: NSEvent) { moved(nil) }
+    }
+}
+
+/// Where the vignette goes around, to be dragged. A double click puts it back
+/// in the photo's middle.
+private struct CenterHandle: View {
+    let model: AppModel
+    /// From the pointer to the middle of the handle, so nothing jumps.
+    @State private var slip: CGSize?
+    @State private var isHovered = false
+
+    var body: some View {
+        GeometryReader { space in
+            // Cut away by a crop, it waits at the side it's past.
+            let center = model.center ?? Layer.middle, at = CGPoint(x: min(max(center.x, 0), 1) * space.size.width, y: min(max(center.y, 0), 1) * space.size.height)
+            Circle().fill(.white.opacity(slip != nil ? 0.5 : isHovered ? 0.35 : 0.2)).strokeBorder(.white.opacity(0.95), lineWidth: 1.5)
+                .background { Circle().inset(by: -1).strokeBorder(.black.opacity(0.5), lineWidth: 1) }
+                .overlay { Circle().fill(.white).frame(width: 4, height: 4) }
+                .frame(width: Tune.centerHandle, height: Tune.centerHandle)
+                .contentShape(Circle().inset(by: -Tune.handleReach / 2))
+                .onHover { isHovered = $0 }
+                .pointerStyle(slip == nil ? .grabIdle : .grabActive)
+                .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)).onChanged { drag in
+                    if slip == nil {
+                        model.note()
+                        slip = CGSize(width: at.x - drag.startLocation.x, height: at.y - drag.startLocation.y)
+                    }
+                    guard let slip, drag.translation != .zero else { return }
+                    move(to: CGPoint(x: drag.location.x + slip.width, y: drag.location.y + slip.height), in: space.size)
+                }.onEnded { _ in slip = nil })
+                .simultaneousGesture(TapGesture(count: 2).onEnded {
+                    model.note()
+                    model.change { $0.center = Layer.middle }
+                })
+                .position(at)
+        }
+        .coordinateSpace(.named(Self.space))
+        .accessibilityElement()
+        .accessibilityLabel("Vignette's center")
+    }
+
+    private static let space = "photo"
+
+    /// It catches in the middle of what's shown, which a crop may have moved.
+    private func move(to point: CGPoint, in size: CGSize) {
+        let middle = CGPoint(x: size.width / 2, y: size.height / 2), isCaught = hypot(point.x - middle.x, point.y - middle.y) <= Tune.zeroHold / 2
+        let old = model.center
+        model.center = isCaught ? Layer.middle : CGPoint(x: min(max(point.x / size.width, 0), 1), y: min(max(point.y / size.height, 0), 1))
+        if isCaught, model.center != old { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
     }
 }
 

@@ -313,6 +313,20 @@ extension UTType {
         return true
     }
 
+    // MARK: The vignette's center
+
+    /// Of the photo as it's shown, wherever a crop leaves it.
+    var center: CGPoint? {
+        get { layer.map { placement.shown($0.center) } }
+        set {
+            guard let newValue else { return }
+            let point = placement.photo(newValue)
+            change { $0.center = CGPoint(x: min(max(point.x, 0), 1), y: min(max(point.y, 0), 1)) }
+        }
+    }
+
+    private var placement: Placement { Placement(edits, aspect: photo.map { $0.size.width / $0.size.height } ?? 1) }
+
     // MARK: Drawing
 
     private var wanted: Darkroom.Request {

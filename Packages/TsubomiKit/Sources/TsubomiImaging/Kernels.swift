@@ -48,7 +48,7 @@ struct Kernels: Sendable {
             guard layer[.grainOpacity] > 0 else { return image }
             return run("grain", over: image, [layer.amount(.grainOpacity), long / 1500 * (0.6 + layer.amount(.grainSize) * 2.4), layer.amount(.grainTexture)])
         case .vignette:
-            return run("vignette", over: image, [CIVector(x: extent.midX, y: extent.midY), CIVector(x: extent.width / 2, y: extent.height / 2),
+            return run("vignette", over: image, [CIVector(x: extent.minX + layer.center.x * extent.width, y: extent.maxY - layer.center.y * extent.height), CIVector(x: extent.width / 2, y: extent.height / 2),
                                                  layer.amount(.vignette), layer.amount(.vignetteSize)])
         case .raw, .crop, .frame:
             return image

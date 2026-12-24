@@ -11,7 +11,7 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 | **Details** | layer | Structure, sharpness |
 | **Color** | layer | Color grading: a tint each for shadows, midtones and highlights, and the balance between them |
 | **Film** | layer | A film and its strength; grain, with size, opacity and texture |
-| **Vignette** | layer | Strength, size |
+| **Vignette** | layer | Strength, size, and its center, dragged on the photo |
 | **Crop** | once, after the layers | Free or at a ratio, quarter turns, straightening, perspective |
 | **Frame** | once, last | A plain border with sharp corners, black or white, of any width |
 

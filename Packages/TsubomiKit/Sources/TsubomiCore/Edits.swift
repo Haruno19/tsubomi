@@ -34,6 +34,9 @@ public struct Layer: Identifiable, Equatable, Sendable {
     /// Where it applies; everywhere when empty.
     public var mask: [Stroke] = []
     public var crop = Crop()
+    /// Of the vignette, in the whole photo: from 0 to 1, from the top left.
+    public var center = middle
+    public static let middle = CGPoint(x: 0.5, y: 0.5)
 
     public init(_ tool: Tool, _ values: [Dial: Double] = [:], choice: Int = 0) {
         id = UUID()
@@ -82,7 +85,7 @@ public struct Layer: Identifiable, Equatable, Sendable {
 
     /// It was opened and nothing was done with it. A mask alone counts, or it
     /// would go away while its layer is still being thought about.
-    public var isUntouched: Bool { values.isEmpty && choice == 0 && tints.isEmpty && mask.isEmpty && crop == Crop() }
+    public var isUntouched: Bool { values.isEmpty && choice == 0 && tints.isEmpty && mask.isEmpty && crop == Crop() && center == Self.middle }
 
     /// What it does, in the few words there's room for.
     public var summary: String {
@@ -100,6 +103,7 @@ public struct Layer: Identifiable, Equatable, Sendable {
             if dial == .grainSize || dial == .grainTexture { continue }
             words.append("\(dial == .grainOpacity ? "Grain" : dial.name) \(dial.text(self[dial]))")
         }
+        if center != Self.middle { words.append("Off center") }
         return words.joined(separator: ", ")
     }
 }

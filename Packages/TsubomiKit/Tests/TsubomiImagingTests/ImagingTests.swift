@@ -99,6 +99,39 @@ struct ImagingTests {
         }
     }
 
+    @Test func aVignetteGoesAroundItsCenter() async throws {
+        let photo = try photo(), before = try Pixels(photo.url)
+        var layer = Layer(.vignette, [.vignette: -80, .vignetteSize: 20])
+        func lost(_ x: Double, _ y: Double, _ after: Pixels) -> Int { Pixels.far(before[x, y], after[x, y]) }
+        let even = try await print(photo, [layer])
+        #expect(abs(lost(0.1, 0.1, even) - lost(0.1, 0.9, even)) < 60 && lost(0.52, 0.52, even) <= 1)
+        layer.center = CGPoint(x: 0.1, y: 0.1)
+        let moved = try await print(photo, [layer])
+        #expect(lost(0.1, 0.1, moved) <= 1 && lost(0.1, 0.1, even) > 20 && lost(0.9, 0.9, moved) > lost(0.9, 0.9, even))
+    }
+
+    /// The geometry the interface goes by is the one photos are drawn with: a
+    /// dot in the photo is shown where it says.
+    @Test func aPointIsWhereItsSaidToBe() async throws {
+        let dot = CGPoint(x: 0.62, y: 0.41), canvas = CGContext(data: nil, width: 1200, height: 800, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        canvas.setFillColor(CGColor(gray: 1, alpha: 1)); canvas.fillEllipse(in: CGRect(x: dot.x * 1200 - 9, y: (1 - dot.y) * 800 - 9, width: 18, height: 18))
+        let photo = try Photo(url: Samples.write(canvas.makeImage()!, "dot.png", in: Samples.folder()))
+        func crop(_ turns: Int = 0, _ values: [Dial: Double] = [:], _ rect: CGRect = Crop.whole) -> Layer { var layer = Layer(.crop, values); (layer.crop.turns, layer.crop.rect) = (turns, rect); return layer }
+        let part = CGRect(x: 0.2, y: 0.15, width: 0.7, height: 0.6), frame = Layer(.frame, [.width: 40], choice: 1)
+        for layers in [[], [crop(1)], [crop(2)], [crop(3)], [crop(0, [.straighten: 12])], [crop(0, [.vertical: 60])], [crop(0, [.horizontal: -45])], [crop(0, [:], part)], [frame],
+                       [crop(1, [.straighten: -7, .vertical: -30, .horizontal: 25], part), frame], [crop(3, [.straighten: 4, .vertical: 50], part), frame]] {
+            let placement = Placement(Edits(layers), aspect: 1.5), said = placement.shown(dot), pixels = try await print(photo, layers)
+            var sum = (x: 0.0, y: 0.0, of: 0.0)
+            for y in stride(from: 0, to: pixels.height, by: 2) { for x in stride(from: 0, to: pixels.width, by: 2) {
+                let at = ((Double(x) + 0.5) / Double(pixels.width), (Double(y) + 0.5) / Double(pixels.height)), light = Double(pixels[at.0, at.1][0])
+                if light > 60 { sum = (sum.x + at.0 * light, sum.y + at.1 * light, sum.of + light) }
+            } }
+            #expect(abs(sum.x / sum.of - said.x) < 0.004 && abs(sum.y / sum.of - said.y) < 0.004, "\(layers.map(\.summary)): \(sum.x / sum.of), \(sum.y / sum.of) and not \(said)")
+            let there = placement.photo(said)
+            #expect(abs(there.x - dot.x) < 1e-9 && abs(there.y - dot.y) < 1e-9)
+        }
+    }
+
     @Test func framesAreOutside() async throws {
         let photo = try photo(), after = try await print(photo, [Layer(.frame, [.width: 40], choice: 2)])
         #expect(after.width == 720 && after.height == 520 && after[0.02, 0.5] == [255, 255, 255] && after[0.25, 0.3][0] > 150)
