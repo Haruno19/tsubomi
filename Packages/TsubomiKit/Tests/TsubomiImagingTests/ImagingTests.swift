@@ -200,6 +200,45 @@ struct ImagingTests {
         #expect(Pixels.far(erased[0.25, 0.75], before[0.25, 0.75]) <= 1 && erased.light(0.25, 0.25) > before.light(0.25, 0.25) + 60)
     }
 
+    /// One darkroom draws everything in turn and keeps what it compiled. Each
+    /// way of drawing comes here after every other, and looks as it does alone:
+    /// Core Image has taken one kernel for another, and drawn nothing.
+    @Test func whatWasDrawnBeforeDoesntMatter() async throws {
+        let photo = try photo("a.png", 240, 160)
+        let line = Curve([CGPoint(x: 0, y: 0.1), CGPoint(x: 0.4, y: 0.6), CGPoint(x: 1, y: 0.95)])!
+        var color = Layer(.color), curves = Layer(.curves)
+        color[.shadows] = CGPoint(x: -0.6, y: 0.4)
+        (curves[.all], curves[.blue]) = (line, line)
+        let layers = [Layer(.adjust, [.brightness: 50, .shadows: 30]), Layer(.details, [.structure: 60]), color, curves, Layer(.film, [.grainOpacity: 40], choice: 2), Layer(.film, [.grainOpacity: 40]), Layer(.vignette, [.vignette: -70])]
+        let linear = Mask.Shape.linear(Mask.Linear(from: CGPoint(x: 0.3, y: 0.3), to: CGPoint(x: 0.6, y: 0.7))), circle = Mask.Shape.circle(Mask.Circle(center: CGPoint(x: 0.4, y: 0.4), radius: 0.25))
+        let stroke = Stroke(points: [CGPoint(x: 0.2, y: 0.6), CGPoint(x: 0.8, y: 0.6)], radius: 0.1, softness: 0.5, strength: 1, isErasing: false)
+        var requests: [Darkroom.Request] = []
+        for layer in layers {
+            for mask in [Mask(), Mask(linear), Mask(circle), Mask(strokes: [stroke]), Mask(linear, strokes: [stroke]), Mask(circle, strokes: [stroke])] {
+                for shows in mask.isEmpty ? [false] : [false, true] {
+                    var layer = layer
+                    layer.mask = mask
+                    var request = Darkroom.Request(Edits([layer]))
+                    if shows { request.painting = layer.id }
+                    requests.append(request)
+                }
+            }
+        }
+        let alone = try await withThrowingTaskGroup(of: (Int, Pixels).self) { group in
+            for (index, request) in requests.enumerated() { group.addTask { (index, Pixels(try await Darkroom().print(photo, request).image)) } }
+            return try await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
+        }
+        for order in [Array(requests.indices), requests.indices.reversed()] {
+            let darkroom = Darkroom()
+            for index in order {
+                let there = Pixels(try await darkroom.print(photo, requests[index]).image), layer = requests[index].edits.layers[0], wanted = try #require(alone[index])
+                var far = 0
+                for x in stride(from: 0.05, to: 1, by: 0.1) { for y in stride(from: 0.05, to: 1, by: 0.1) { far = max(far, Pixels.far(there[x, y], wanted[x, y])) } }
+                #expect(far <= 1, "\(layer.tool), \(layer.mask), \(requests[index].painting == nil ? "" : "shown")")
+            }
+        }
+    }
+
     /// How much of the layer there is at a few places, from 0 to 1.
     private func amounts(_ mask: Mask, _ places: [(Double, Double)]) throws -> [Double] {
         var layer = Layer(.adjust), painter = MaskPainter()

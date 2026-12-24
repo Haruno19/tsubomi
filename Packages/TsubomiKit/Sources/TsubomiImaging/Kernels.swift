@@ -1,22 +1,32 @@
 import CoreImage
+import Synchronization
 import TsubomiCore
 
 /// What Core Image has no filter for.
 ///
 /// Compiled from text when first used: a package can't build Core Image's
 /// kernels ahead of time without flags SwiftPM won't take.
+///
+/// Each by itself. Core Image can mistake one kernel for another compiled from
+/// the same text, and then draws nothing, without an error: a circular mask
+/// after a linear one, or a vignette after a color. All at once they take a
+/// second, the first time ever; from then on macOS has them.
 struct Kernels: Sendable {
     static let shared = Kernels()
 
     private let all: [String: CIColorKernel]
 
     private init() {
-        do {
-            let kernels = try CIKernel.kernels(withMetalString: Self.source)
-            all = Dictionary(uniqueKeysWithValues: kernels.compactMap { kernel in (kernel as? CIColorKernel).map { (kernel.name, $0) } })
-        } catch {
-            fatalError("The kernels don't compile: \(error)")
+        let texts = Self.kernels.components(separatedBy: "[[stitchable]]").dropFirst().map { "\(Self.helpers)\nextern \"C\" { namespace coreimage {\n[[stitchable]]\($0)\n} }" }
+        let compiled = Mutex<[String: CIColorKernel]>([:])
+        DispatchQueue.concurrentPerform(iterations: texts.count) { index in
+            do {
+                for case let kernel as CIColorKernel in try CIKernel.kernels(withMetalString: texts[index]) { compiled.withLock { $0[kernel.name] = kernel } }
+            } catch {
+                fatalError("A kernel doesn't compile: \(error)")
+            }
         }
+        all = compiled.withLock { $0 }
     }
 
     private func run(_ name: String, over image: CIImage, _ arguments: [Any]) -> CIImage {
@@ -81,7 +91,7 @@ struct Kernels: Sendable {
 
     // MARK: Text
 
-    private static let source = """
+    private static let helpers = """
     #include <CoreImage/CoreImage.h>
     using namespace metal;
 
@@ -109,9 +119,9 @@ struct Kernels: Sendable {
         float3 c = float3(p.x, dot(p, float2(-0.5, 0.866)), dot(p, float2(-0.5, -0.866)));
         return c - luma(c);
     }
+    """
 
-    extern "C" { namespace coreimage {
-
+    private static let kernels = """
     [[stitchable]] float4 adjust(sample_t s, sample_t blurred, float brightness, float contrast, float saturation, float ambiance,
                                  float highlights, float shadows, float warmth) {
         float3 c = s.rgb;
@@ -205,7 +215,5 @@ struct Kernels: Sendable {
         float squeezed = knee + room * (1 - exp(-(m - knee) / room));
         return float4(s.rgb * mix(1.0, squeezed / m, saturate(amount * 4)), s.a);
     }
-
-    } }
     """
 }
