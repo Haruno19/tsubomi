@@ -8,6 +8,7 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 |---|---|---|
 | **Raw** | once, first | Exposure, highlight recovery, temperature, tint, noise reduction, sharpening. Only there for RAW files |
 | **Adjust** | layer | Brightness, contrast, saturation, ambiance, highlights, shadows, temperature |
+| **Curves** | layer | How light each tone comes out, from black to white, as a line pulled up or down at any point |
 | **Details** | layer | Structure, sharpness |
 | **Color** | layer | Color grading: a tint each for shadows, midtones and highlights, and the balance between them |
 | **Film** | layer | A film and its strength; grain, with size, opacity and texture |
@@ -33,6 +34,14 @@ A film sets only the colors, and its strength is how far they go from the photo'
 
 Each is a table of what Snapseed's film makes of every color, worked out by `Films/match.swift` from `Films/chart.png`, which has every color, as the author exported it from Snapseed with each film at its strongest. On the colors of a photo they weren't matched to, they're within 2 levels of 255 of Snapseed's.
 
+### Curves
+
+One line, for the three colors together. Color can't do its job: a tint there never makes anything lighter or darker, and there are only three of them. But separate lines for red, green and blue would do Color's, so there are none.
+
+- The line starts straight. Pressed, it gets a point there, to be dragged; a double click takes a point away, or puts an end back in its corner. A point catches where the tone is as it was.
+- Between two points it never goes past either, so lifting the midtones doesn't cut off the highlights.
+- The points are chosen and moved with the arrows and with two fingers, as settings are.
+
 ## Layers
 
 - Clicking a tool adds a layer; clicking a layer opens it again. There's no Apply: a change is there as soon as it's made, and undone with ⌘Z. A layer left with nothing changed goes away.
@@ -49,7 +58,7 @@ Each is a table of what Snapseed's film makes of every color, worked out by `Fil
 - A moon and a sun in the strip say when Night Shift and True Tone are on, since the colors on screen aren't the photo's then. Clicked, they open Displays in System Settings.
 - Pictures stay on the graphics card from drawing to screen, and one that wouldn't change isn't drawn again, as while pulling a crop's corner.
 - The accent is ochre, a gold: `#D9A441` on black, `#8F6414` on white, where the lighter one couldn't be read.
-- The tools are marked with **kanji** (生 切 調 細 色 銀 陰 枠) or with **icons**, always beside their names.
+- The tools are marked with **kanji** (生 切 調 曲 細 色 銀 陰 枠) or with **icons**, always beside their names.
 - The background is black or white, and the panels go with it.
 - Hold a key to see the photo without its edits, still cropped and turned; with Shift, the whole original.
 
@@ -80,7 +89,7 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 
 | Key | |
 |---|---|
-| `⌘1` … `⌘8` | The tools on screen, in the toolbar's order |
+| `⌘1` … `⌘9` | The tools on screen, in the toolbar's order |
 | `↑` `↓` | The setting before, the one after |
 | `←` `→` | Less, more; with Shift, ten times as much |
 | `⌥↑` `⌥↓` | The layer above, the one below |
@@ -114,10 +123,6 @@ The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any oth
 ## Releases
 
 `Tsubomi-<version>.dmg`, made by `Release/make-dmg.sh` with Apple's own tools and attached to a GitHub release tagged with the bare version, as for Kuri and Koyomi. The cask `tsubomi` in `Haruno19/homebrew-tap` points at it by version and checksum, which the script prints. Only for Apple silicon, and not notarized: the first launch takes an extra step, which the README explains.
-
-## Later
-
-- Curves.
 
 ## Left out
 

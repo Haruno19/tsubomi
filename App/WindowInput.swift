@@ -103,17 +103,27 @@ final class WindowInput {
 
     /// Two fingers anywhere over the settings move the one that's chosen: up
     /// or right for more, whichever way scrolling is set to go. It stops when
-    /// they do, since a setting that coasts can't be aimed.
+    /// they do, since a setting that coasts can't be aimed. A curve's point
+    /// goes both ways.
     private func slide(_ event: NSEvent) {
-        guard event.momentumPhase.isEmpty, case .dial(let dial) = model.focus else { return }
+        guard event.momentumPhase.isEmpty, let focus = model.focus else { return }
         let way: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
         let across = event.scrollingDeltaX * way, up = -event.scrollingDeltaY * way
+        switch focus {
+        case .dial, .point: break
+        case .choice, .tint: return
+        }
         guard event.hasPreciseScrollingDeltas else {
             // A wheel goes by notches.
             let notches = (abs(across) > abs(up) ? across : up).rounded(.awayFromZero)
             if notches != 0 { model.nudge(min(max(notches, -3), 3), isBig: false) }
             return
         }
+        if case .point(let point) = focus {
+            if event.phase == .began { model.note() }
+            model.move(point, by: CGSize(width: across / Tune.settingLine, height: up / Tune.settingLine))
+        }
+        guard case .dial(let dial) = focus else { return }
         if event.phase == .began || swipe?.dial != dial { swipe = nil }
         if across != 0 || up != 0 {
             if swipe == nil {

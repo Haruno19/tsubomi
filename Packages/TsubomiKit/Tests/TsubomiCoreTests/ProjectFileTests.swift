@@ -12,7 +12,8 @@ struct ProjectFileTests {
 
     /// Everything there is to save.
     private var full: Edits {
-        var raw = Layer(.raw), adjust = Layer(.adjust), color = Layer(.color), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3), vignette = Layer(.vignette, [.vignette: -40])
+        var raw = Layer(.raw), adjust = Layer(.adjust), color = Layer(.color), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3), vignette = Layer(.vignette, [.vignette: -40]), curves = Layer(.curves)
+        curves.curve = Curve([CGPoint(x: 0, y: 0.05), CGPoint(x: 0.3333, y: 0.4), CGPoint(x: 1, y: 0.96)])!
         vignette.center = CGPoint(x: 0.3125, y: 0.7)
         // At the usual rest, but the file's own is another.
         raw.set(.kelvin, to: 5500, rest: 4830)
@@ -27,14 +28,14 @@ struct ProjectFileTests {
         crop.crop.turns = 1
         crop.crop.rect = CGRect(x: 0.1, y: 0, width: 1 / 3, height: 1)
         frame.set(.width, to: 14)
-        return Edits([raw, adjust, color, film, vignette, crop, frame])
+        return Edits([raw, adjust, curves, color, film, vignette, crop, frame])
     }
 
     @Test func comesBackAsItWas() throws {
         let edits = full, back = try ProjectFile.decode(ProjectFile.encode(edits, of: "a.jpg"), named: "a").edits
-        #expect(back.layers.count == 7)
+        #expect(back.layers.count == 8)
         for (a, b) in zip(edits.layers, back.layers) {
-            #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop && a.center == b.center)
+            #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop && a.center == b.center && a.curve == b.curve)
         }
     }
 
@@ -47,7 +48,7 @@ struct ProjectFileTests {
         let moved = folder.appending(path: "Elsewhere.tsubomi")
         try FileManager.default.moveItem(at: project, to: moved)
         let contents = try await file.open(moved)
-        #expect(try contents.edits.layers.count == 7 && !contents.isLoose && Data(contentsOf: contents.photo) == Data("a photo".utf8))
+        #expect(try contents.edits.layers.count == 8 && !contents.isLoose && Data(contentsOf: contents.photo) == Data("a photo".utf8))
         #expect(try moved.resourceValues(forKeys: [.isPackageKey]).isPackage == true)
         let pictures = moved.appending(path: "QuickLook")
         #expect(try Data(contentsOf: pictures.appending(path: "Preview.jpg")) == Data("small".utf8))
@@ -69,7 +70,7 @@ struct ProjectFileTests {
         #expect(try await file.open(moved).edits.layers.map(\.tool) == [.vignette])
         // And over another one.
         try await file.create(moved, full, of: contents.photo, preview: nil, icon: nil)
-        #expect(try await file.open(moved).edits.layers.count == 7)
+        #expect(try await file.open(moved).edits.layers.count == 8)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["Elsewhere.tsubomi"])
     }
 
@@ -100,8 +101,9 @@ struct ProjectFileTests {
         let (edits, photo) = try ProjectFile.decode(example, named: "README")
         let written = try ProjectFile.encode(edits, of: #require(photo))
         #expect(try JSONSerialization.jsonObject(with: written) as? NSDictionary == JSONSerialization.jsonObject(with: example) as? NSDictionary)
-        #expect(edits.layers.map(\.tool) == [.raw, .adjust, .color, .film, .vignette, .crop, .frame])
-        for tool in Tool.allCases {
+        #expect(edits.layers.map(\.tool) == [.raw, .adjust, .curves, .color, .film, .vignette, .crop, .frame])
+        // Curves has no settings by name, only its line.
+        for tool in Tool.allCases where tool != .curves {
             let row = try #require(text.split(separator: "\n").first { $0.hasPrefix("| `\(tool.rawValue)` | `") })
             let named = Set(row.matches(of: /`([^`]+)`/).map { String($0.1) }).subtracting([tool.rawValue])
             let dials = tool.items.compactMap { if case .dial(let dial) = $0 { dial.rawValue } else { nil } }
@@ -118,7 +120,8 @@ struct ProjectFileTests {
     @Test func whatItCantReadIsAnError() {
         #expect(throws: TsubomiError.newerProject(file: "a")) { try ProjectFile.decode(Data(#"{"version": 99, "looks": []}"#.utf8), named: "a") }
         for text in ["", "{}", #"{"version": 1, "layers": [{"tool": "glow"}]}"#, #"{"version": 1, "layers": [{"tool": "adjust", "values": {"glow": 1}}]}"#,
-                     #"{"version": 2, "layers": [{"tool": "adjust", "shape": {"radius": 0.2}}]}"#,
+                     #"{"version": 2, "layers": [{"tool": "adjust", "shape": {"radius": 0.2}}]}"#, #"{"version": 2, "layers": [{"tool": "curves", "curve": "0,0"}]}"#,
+                     #"{"version": 2, "layers": [{"tool": "curves", "curve": "0,0 0.5,0.4 0.5,0.6 1,1"}]}"#, #"{"version": 2, "layers": [{"tool": "curves", "curve": "0,0 1,x"}]}"#,
                      #"{"version": 1, "layers": [{"tool": "crop", "crop": {"turns": 0, "isSideways": false, "rect": [0, 0, 3, 1]}}]}"#] {
             #expect(throws: TsubomiError.unreadableProject(file: "a")) { try ProjectFile.decode(Data(text.utf8), named: "a") }
         }
@@ -130,7 +133,7 @@ struct ConfigTests {
 
     @Test func toolsAreAlwaysAllThere() throws {
         let config = try Config(text: #"{ tools: ["film", "crop", "film"] }"#)
-        #expect(config.tools == [.film, .crop, .raw, .adjust, .details, .color, .vignette, .frame])
+        #expect(config.tools == [.film, .crop, .raw, .adjust, .curves, .details, .color, .vignette, .frame])
     }
 
     @Test func aMistakeSaysWhatTheNamesAre() {

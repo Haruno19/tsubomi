@@ -14,8 +14,8 @@ import AppKit
 /// the first one. That costs next to nothing: on the same drive macOS shares
 /// the copy's contents, when it's saved again too.
 public actor ProjectFile {
-    /// 2 since masks have shapes: an older Tsubomi would open one without
-    /// them, and the layer would be everywhere.
+    /// 2 since there are curves and masks have shapes: an older Tsubomi would
+    /// leave a shape out, and the layer would be everywhere.
     private static let version = 2
     private static let edits = "edits.json"
     public static let pathExtension = "tsubomi"
@@ -131,13 +131,13 @@ public actor ProjectFile {
         var tints: [String: [Double]]?
         var crop: Frame?
         var center: [Double]?
+        var curve: String?
         var shape: Shape?
         var mask: [Touch]?
 
         struct Frame: Codable { var turns: Int, isSideways: Bool, rect: [Double] }
         /// A mask's: the first two are a linear one's, the rest a circle's.
         struct Shape: Codable { var from: [Double]?, to: [Double]?, center: [Double]?, radius: Double?, softness: Double?, isOutside: Bool? }
-        /// Its points one after the other, x and y, so they stay on few lines.
         struct Touch: Codable { var radius: Double, softness: Double, strength: Double, isErasing: Bool, points: String }
 
         /// A ten-thousandth of the photo is less than a pixel.
@@ -147,6 +147,16 @@ public actor ProjectFile {
         private static func point(_ pair: [Double]) throws -> CGPoint {
             guard pair.count == 2 else { throw Unknown() }
             return CGPoint(x: pair[0], y: pair[1])
+        }
+
+        /// One after the other, x and y, so that many stay on few lines.
+        private static func text(_ points: [CGPoint]) -> String { points.map { "\(short($0.x)),\(short($0.y))" }.joined(separator: " ") }
+
+        private static func points(_ text: String) throws -> [CGPoint] {
+            try text.split(separator: " ").map { pair in
+                let numbers = pair.split(separator: ",")
+                return try point(numbers.map { try Double($0) ?? { throw Unknown() }() })
+            }
         }
 
         init(_ layer: Layer) {
@@ -160,6 +170,7 @@ public actor ProjectFile {
                 crop = Frame(turns: layer.crop.turns, isSideways: layer.crop.isSideways, rect: [rect.minX, rect.minY, rect.width, rect.height])
             }
             if layer.center != Layer.middle { center = Self.pair(layer.center) }
+            if layer.curve != Curve() { curve = Self.text(layer.curve.points) }
             switch layer.mask.shape {
             case .linear(let linear): shape = Shape(from: Self.pair(linear.from), to: Self.pair(linear.to))
             case .circle(let circle): shape = Shape(center: Self.pair(circle.center), radius: Self.short(circle.radius), softness: circle.softness, isOutside: circle.isOutside)
@@ -167,8 +178,7 @@ public actor ProjectFile {
             }
             if !layer.mask.strokes.isEmpty {
                 mask = layer.mask.strokes.map { stroke in
-                    Touch(radius: Self.short(stroke.radius), softness: stroke.softness, strength: stroke.strength, isErasing: stroke.isErasing,
-                          points: stroke.points.map { "\(Self.short($0.x)),\(Self.short($0.y))" }.joined(separator: " "))
+                    Touch(radius: Self.short(stroke.radius), softness: stroke.softness, strength: stroke.strength, isErasing: stroke.isErasing, points: Self.text(stroke.points))
                 }
             }
         }
@@ -198,6 +208,10 @@ public actor ProjectFile {
                 layer.crop.isSideways = crop.isSideways
             }
             if let center { layer.center = try Self.point(center) }
+            if let curve {
+                guard let curve = try Curve(Self.points(curve)) else { throw Unknown() }
+                layer.curve = curve
+            }
             if let shape {
                 if let from = shape.from, let to = shape.to {
                     layer.mask.shape = try .linear(Mask.Linear(from: Self.point(from), to: Self.point(to)))
@@ -208,12 +222,7 @@ public actor ProjectFile {
                 }
             }
             layer.mask.strokes = try (mask ?? []).map { touch in
-                let points = try touch.points.split(separator: " ").map { pair in
-                    let numbers = pair.split(separator: ",").compactMap { Double($0) }
-                    guard numbers.count == 2 else { throw Unknown() }
-                    return CGPoint(x: numbers[0], y: numbers[1])
-                }
-                return Stroke(points: points, radius: touch.radius, softness: touch.softness, strength: touch.strength, isErasing: touch.isErasing)
+                try Stroke(points: Self.points(touch.points), radius: touch.radius, softness: touch.softness, strength: touch.strength, isErasing: touch.isErasing)
             }
             return layer
         }

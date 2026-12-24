@@ -1,6 +1,6 @@
 /// What can be done to a photo, one tool a kind of change.
 public enum Tool: String, CaseIterable, Identifiable, Sendable {
-    case raw, crop, adjust, details, color, film, vignette, frame
+    case raw, crop, adjust, curves, details, color, film, vignette, frame
 
     /// Color was "colour" in the first files written, and is still read so.
     static func current(_ name: String) -> String { name.lowercased() == "colour" ? color.rawValue : name }
@@ -8,13 +8,14 @@ public enum Tool: String, CaseIterable, Identifiable, Sendable {
     public var id: Self { self }
     public var name: String { rawValue.capitalized }
 
-    /// 生 raw, 切 cut, 調 adjust, 細 fine, 色 color, 銀 silver (as in silver
-    /// halide), 陰 shade, 枠 frame.
+    /// 生 raw, 切 cut, 調 adjust, 曲 bend, 細 fine, 色 color, 銀 silver (as in
+    /// silver halide), 陰 shade, 枠 frame.
     public var kanji: String {
         switch self {
         case .raw: "生"
         case .crop: "切"
         case .adjust: "調"
+        case .curves: "曲"
         case .details: "細"
         case .color: "色"
         case .film: "銀"
@@ -30,7 +31,7 @@ public enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .raw: 0
         case .crop: 2
         case .frame: 3
-        case .adjust, .details, .color, .film, .vignette: 1
+        case .adjust, .curves, .details, .color, .film, .vignette: 1
         }
     }
 
@@ -43,16 +44,17 @@ public enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .film: ["None"] + Film.allCases.map(\.code)
         case .crop: Crop.Ratio.allCases.map(\.name)
         case .frame: ["None", "Black", "White"]
-        case .raw, .adjust, .details, .color, .vignette: []
+        case .raw, .adjust, .curves, .details, .color, .vignette: []
         }
     }
 
-    /// Everything the arrows go through, top to bottom.
+    /// What there is to set, top to bottom. A curve's points are its layer's.
     public var items: [Item] {
         switch self {
         case .raw: dials(.exposure, .recovery, .kelvin, .tint, .noise, .rawSharpness)
         case .crop: [.choice] + dials(.straighten, .vertical, .horizontal)
         case .adjust: dials(.brightness, .contrast, .saturation, .ambiance, .highlights, .shadows, .temperature)
+        case .curves: []
         case .details: dials(.structure, .sharpness)
         case .color: [.tint(.highlights), .tint(.shadows), .tint(.midtones)] + dials(.balance)
         case .film: [.choice] + dials(.strength, .grainOpacity, .grainSize, .grainTexture)
@@ -69,6 +71,8 @@ public enum Item: Hashable, Sendable {
     case choice
     case tint(Zone)
     case dial(Dial)
+    /// Of a curve, from the left.
+    case point(Int)
 }
 
 /// Which part of the light a tint goes to.

@@ -4,7 +4,7 @@
 
 <h1 align="center">Tsubomi</h1>
 
-A small photo editor for the Mac, with RAW support. Adjust, Details, Color, Film, Vignette, Crop and Frame, in layers that stay editable.  
+A small photo editor for the Mac, with RAW support. Adjust, Curves, Details, Color, Film, Vignette, Crop and Frame, in layers that stay editable.  
 Inspired by Google Snapseed.  
 
 <p align="center">
@@ -92,6 +92,7 @@ An example with nearly every tool:
         }
       ]
     },
+    { "tool": "curves", "curve": "0.0,0.05 0.5,0.56 1.0,0.97" },
     { "tool": "color", "tints": { "shadows": [-0.25, -0.1] }, "values": { "balance": 10 },
       "shape": { "center": [0.4, 0.5], "radius": 0.2, "softness": 0.5, "isOutside": false } },
     { "tool": "film", "choice": "KP1", "values": { "strength": 80, "grainOpacity": 25 } },
@@ -109,7 +110,7 @@ An example with nearly every tool:
 
 | | |
 |---|---|
-| `version` | The format's, for compatibility, currently `2`, which brought masks their shapes. A Tsubomi that only knows older ones says so and doesn't open it |
+| `version` | The format's, for compatibility, currently `2`, which brought curves, and shapes to masks. A Tsubomi that only knows older ones says so and doesn't open it |
 | `photo` | The photo's name in the package. Never an external path |
 | `layers` | From the first drawn to the last. `raw` comes first, `crop` after the others and `frame` last, at most one of each. The rest can be there many times, in any order |
 
@@ -120,6 +121,7 @@ Each layer has its `tool`, and whichever of these it needs:
 | `values` | Its settings, by name. One that's missing is at rest |
 | `choice` | The film, the crop's ratio or the frame's color. Missing for no film, a free crop or no frame |
 | `tints` | For `color`: `[x, y]` for `shadows`, `midtones` and `highlights`, a point on the color wheel, `x` to the right and `y` up. `[0, 0]` is the middle and no tint, 1 away is the edge. Red is to the right, and the hues go round counterclockwise |
+| `curve` | For `curves`: its points from the left, as `x,y` pairs in one string, from how light a tone is to how light it becomes, 0 for black and 1 for white. There are at least two, and before the first and after the last it's level. Missing when it's straight |
 | `center` | For `vignette`: `[x, y]`. Missing for the photo's middle |
 | `crop` | For `crop`: quarter `turns` clockwise, from 0 to 3; the `rect` that's kept of the turned photo, `[x, y, width, height]`; and `isSideways`, for a ratio the other way round, 5:4 for `4:5`. Missing when nothing is turned or cut |
 | `shape` | A mask's gradient or circle, at most one. A gradient is all there up to `from` and gone past `to`. A circle has a `center`, a `radius`, and how much of it fades, its `softness`; with `isOutside` the layer is everywhere else |
@@ -160,12 +162,7 @@ The code is [`ProjectFile.swift`](Packages/TsubomiKit/Sources/TsubomiCore/Projec
 
 ## What's next
 
-Tsubomi was designed to have a small, defined set of features, and it alreayd covers nearly all of them.  
-Just one is still to come, at some point:
-
-- **Curves**
-
-Nothing else is planned.
+Tsubomi was designed to have a small, defined set of features, and it now has all of them. Nothing else is planned.
 
 ## Contributing
 

@@ -4,7 +4,7 @@ Tsubomi's first principle is to be **essential**: a few tools, done well. That s
 
 ## Tsubomi's scope
 
-Tsubomi was designed around a small, defined set of features, and it has nearly all of them. What's still to come is in the README, under [What's next](README.md#whats-next), and that list is short on purpose. Growing beyond it isn't what this project is for.
+Tsubomi was designed around a small, defined set of features, and it has all of them. Growing beyond it isn't what this project is for.
 
 **Welcome:**
 
@@ -12,7 +12,6 @@ Tsubomi was designed around a small, defined set of features, and it has nearly 
 - **Performance.** Faster drawing, opening and exporting, less memory, lower energy use. Nothing in Tsubomi should wait for the photo.
 - **Quality of what already exists.** Better results from the tools there are, accessibility, keyboard use, clearer wording, closer adherence to macOS conventions, rough edges in an existing flow.
 - **Documentation.** Corrections and clarifications.
-- **What's next.** Help with a feature on that list. Open an issue first, so we can agree on how it should work.
 
 **Likely to be declined:**
 

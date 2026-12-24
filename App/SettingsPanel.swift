@@ -42,10 +42,11 @@ struct SettingsPanel: View {
             }
             .frame(maxWidth: .infinity).padding(.bottom, 10)
         }
+        if layer.tool == .curves { CurveGraph(model: model) }
         ForEach(layer.tool.items, id: \.self) { item in
             switch item {
             case .choice: if layer.tool == .film { Films(model: model, layer: layer) } else { Choices(model: model, layer: layer) }
-            case .tint: EmptyView()
+            case .tint, .point: EmptyView()
             case .dial(let dial):
                 if dial == .grainOpacity { section("Grain") }
                 if dial == .vertical { section("Perspective") }
@@ -319,4 +320,91 @@ private struct Wheel: View {
     /// Red to the right and round against the clock, as the kernel has it;
     /// gradients go with the clock.
     private static let around: [Color] = (0...12).map { Color(hue: 1 - Double($0) / 12, saturation: 0.75, brightness: 0.95) }
+}
+
+/// How light each tone comes out: black at the left, white at the right, and
+/// lighter upwards. Pressed where it has no point, it gets one.
+private struct CurveGraph: View {
+    let model: AppModel
+    @Environment(\.palette) private var palette
+    @State private var hold: Hold?
+
+    private struct Hold {
+        /// `nil` when there was no room for one.
+        var point: Int?
+        var start: CGPoint
+    }
+
+    private let side = Tune.settingLine
+    private var curve: Curve { model.layer?.curve ?? Curve() }
+    private var chosen: Int? { if case .point(let point) = model.focus, curve.points.indices.contains(point) { point } else { nil } }
+
+    private func place(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x * side, y: (1 - point.y) * side) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                Canvas { canvas, _ in
+                    var quarters = Path()
+                    for part in [0.25, 0.5, 0.75] {
+                        quarters.move(to: place(CGPoint(x: part, y: 0))); quarters.addLine(to: place(CGPoint(x: part, y: 1)))
+                        quarters.move(to: place(CGPoint(x: 0, y: part))); quarters.addLine(to: place(CGPoint(x: 1, y: part)))
+                    }
+                    canvas.stroke(quarters, with: .color(palette.rule), lineWidth: 0.5)
+                    canvas.stroke(Path { $0.move(to: place(.zero)); $0.addLine(to: place(CGPoint(x: 1, y: 1))) }, with: .color(palette.track), lineWidth: 1)
+                    let tones = stride(from: 0, through: side, by: 1).map { place(CGPoint(x: $0 / side, y: curve.value(at: $0 / side))) }
+                    canvas.stroke(Path { $0.addLines(tones) }, with: .color(palette.ink), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                }
+                Rectangle().strokeBorder(palette.rule, lineWidth: 1)
+                ForEach(curve.points.indices, id: \.self) { index in
+                    Circle().fill(index == chosen ? palette.accent : palette.ink).strokeBorder(palette.surface, lineWidth: 2).frame(width: 12, height: 12)
+                        .accessibilityElement()
+                        .accessibilityLabel("\(name(of: index)) at \(Int((curve.points[index].x * 100).rounded()))")
+                        .accessibilityValue("\(Int((curve.points[index].y * 100).rounded()))")
+                        .accessibilityAdjustableAction { way in
+                            model.note(.point(index))
+                            model.move(index, by: CGSize(width: 0, height: (way == .increment ? 1 : -1) * Tune.toneStep * 5))
+                        }
+                        .position(place(curve.points[index]))
+                }
+            }
+            .frame(width: side, height: side)
+            // Its ends are right in the corners.
+            .contentShape(Rectangle().inset(by: -Tune.pointReach / 2))
+            .gesture(DragGesture(minimumDistance: 0).onChanged(drag).onEnded { _ in hold = nil })
+            .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { tap in point(near: tap.location).map(model.reset) })
+            HStack {
+                Text(chosen.map(name) ?? "").foregroundStyle(palette.dim)
+                Spacer()
+                Text(chosen.map { curve.points[$0].tones } ?? "").monospacedDigit()
+            }
+            .font(.system(size: 12.5))
+            if curve.isStraight {
+                Text("Pull the line up for lighter, down for darker. A double click takes a point away.").font(.system(size: 11.5)).foregroundStyle(palette.dim)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(EdgeInsets(top: 4, leading: 10, bottom: 10, trailing: 10))
+    }
+
+    private func name(of index: Int) -> String { index == 0 ? "Black" : index == curve.points.count - 1 ? "White" : "Point" }
+
+    private func point(near at: CGPoint) -> Int? {
+        func distance(_ index: Int) -> CGFloat { hypot(place(curve.points[index]).x - at.x, place(curve.points[index]).y - at.y) }
+        return curve.points.indices.filter { distance($0) <= Tune.pointReach }.min { distance($0) < distance($1) }
+    }
+
+    private func drag(_ drag: DragGesture.Value) {
+        if hold == nil {
+            let point = model.take(point(near: drag.startLocation), at: drag.startLocation.x / side)
+            hold = Hold(point: point, start: point.map { curve.points[$0] } ?? .zero)
+        }
+        guard let hold, let point = hold.point, drag.translation != .zero else { return }
+        var to = CGPoint(x: hold.start.x + drag.translation.width / side, y: hold.start.y - drag.translation.height / side)
+        // It catches where the tone is as it was.
+        let isCaught = !curve.isEnd(point) && abs(to.x - to.y) * side <= Tune.markHold / 2, old = curve.points[point]
+        if isCaught { to.y = to.x }
+        model.change { $0.curve.move(point, to: to) }
+        if isCaught, old.x != old.y { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+    }
 }

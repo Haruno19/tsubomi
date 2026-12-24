@@ -84,6 +84,7 @@ public struct Layer: Identifiable, Equatable, Sendable {
     public private(set) var tints: [Zone: CGPoint] = [:]
     public var mask = Mask()
     public var crop = Crop()
+    public var curve = Curve()
     /// Of the vignette, in the whole photo: from 0 to 1, from the top left.
     public var center = middle
     public static let middle = CGPoint(x: 0.5, y: 0.5)
@@ -131,11 +132,15 @@ public struct Layer: Identifiable, Equatable, Sendable {
 
     public static let usualGrain = 25.0
 
+    /// Everything the arrows go through, top to bottom, or a curve's points
+    /// from the left.
+    public var items: [Item] { tool == .curves ? curve.points.indices.map(Item.point) : tool.items }
+
     public var ratio: Crop.Ratio { Crop.Ratio(rawValue: choice) ?? .free }
 
     /// It was opened and nothing was done with it. A mask alone counts, or it
     /// would go away while its layer is still being thought about.
-    public var isUntouched: Bool { values.isEmpty && choice == 0 && tints.isEmpty && mask.isEmpty && crop == Crop() && center == Self.middle }
+    public var isUntouched: Bool { values.isEmpty && choice == 0 && tints.isEmpty && mask.isEmpty && crop == Crop() && curve.isStraight && center == Self.middle }
 
     /// What it does, in the few words there's room for.
     public var summary: String {
@@ -146,6 +151,7 @@ public struct Layer: Identifiable, Equatable, Sendable {
         } else if choice > 0 {
             words.append(film?.name ?? tool.choices[choice])
         }
+        words += curve.points.indices.filter(curve.isMoved).map { curve.points[$0].tones }
         words += Zone.allCases.filter { tints[$0] != nil }.map(\.name)
         for case .dial(let dial) in tool.items where values[dial] != nil {
             // Away from its section "Opacity" says nothing, and the rest of
@@ -156,6 +162,11 @@ public struct Layer: Identifiable, Equatable, Sendable {
         if center != Self.middle { words.append("Off center") }
         return words.joined(separator: ", ")
     }
+}
+
+extension CGPoint {
+    /// As a point of a curve: from how light, to how light.
+    public var tones: String { "\(Int((x * 100).rounded())) → \(Int((y * 100).rounded()))" }
 }
 
 /// Everything done to a photo, in the order it's done.

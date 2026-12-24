@@ -12,6 +12,8 @@ enum Tune {
     static let tintPause = Duration.seconds(2)
     /// With Shift an arrow goes this many steps.
     static let bigStep = 10.0
+    /// Of a curve, from black to white.
+    static let toneStep = 0.01
 
     static let window = CGSize(width: 1240, height: 800)
     static let leastWindow = CGSize(width: 860, height: 560)
@@ -23,6 +25,8 @@ enum Tune {
     static let layerHeight: CGFloat = 44
     static let toolWidth: CGFloat = 92
     static let wheel: CGFloat = 104
+    /// How near a curve's point takes hold of it.
+    static let pointReach: CGFloat = 13
     static let paneRadius: CGFloat = 16
 
     /// As tall as the title bar, so the traffic lights are in its middle.
@@ -103,6 +107,7 @@ extension Tool {
         case .raw: "camera.aperture"
         case .crop: "crop.rotate"
         case .adjust: "slider.horizontal.3"
+        case .curves: "point.bottomleft.forward.to.point.topright.scurvepath"
         case .details: "triangle.lefthalf.filled"
         case .color: "paintpalette"
         case .film: "film"

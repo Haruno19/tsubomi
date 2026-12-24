@@ -421,7 +421,7 @@ extension UTType {
 
     private func select(_ id: Layer.ID) {
         selected = id
-        focus = layer?.tool.items.first
+        focus = items.first
         loupe.makeRoom(layer?.tool == .crop)
     }
 
@@ -541,6 +541,34 @@ extension UTType {
         draw()
     }
 
+    // MARK: Curves
+
+    /// Takes the point there is, or puts one on the line. `nil` when there's
+    /// no room for another.
+    func take(_ point: Int?, at tone: Double) -> Int? {
+        note()
+        var curve = layer?.curve ?? Curve()
+        guard let point = point ?? curve.add(at: tone) else { return nil }
+        change { $0.curve = curve }
+        focus = .point(point)
+        return point
+    }
+
+    /// Up is lighter.
+    func move(_ point: Int, by travel: CGSize) {
+        change { layer in
+            guard layer.curve.points.indices.contains(point) else { return }
+            let from = layer.curve.points[point]
+            layer.curve.move(point, to: CGPoint(x: from.x + travel.width, y: from.y + travel.height))
+        }
+    }
+
+    func reset(_ point: Int) {
+        note()
+        change { $0.curve.reset(point) }
+        if let focus, !items.contains(focus) { self.focus = items.last }
+    }
+
     // MARK: Crop
 
     /// Of the photo as it's turned.
@@ -570,7 +598,7 @@ extension UTType {
         case .brush: [.dial(.maskSize), .dial(.maskSoftness), .dial(.maskStrength)]
         case .linear: []
         case .circle: outline.open?.shape == .circle ? [.dial(.maskSize), .dial(.maskSoftness)] : []
-        case nil: layer?.tool.items ?? []
+        case nil: layer?.items ?? []
         }
     }
 
@@ -643,6 +671,9 @@ extension UTType {
         case .dial(let dial):
             note(focus)
             set(dial, to: value(of: dial) + sign * dial.step * (isBig ? Tune.bigStep : 1))
+        case .point(let point):
+            note(focus)
+            move(point, by: CGSize(width: 0, height: sign * Tune.toneStep * (isBig ? Tune.bigStep : 1)))
         case .tint(let zone):
             // The color goes round; with Shift, further from the middle.
             note(focus)

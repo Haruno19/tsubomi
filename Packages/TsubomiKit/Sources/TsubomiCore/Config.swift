@@ -7,7 +7,7 @@ public struct Config: Equatable, Sendable {
     public var marks = Marks.kanji
     public var background = Background.black
     /// In the order they stand in the toolbar, which is the order of ⌘1 to
-    /// ⌘8. Always all of them: one the file leaves out comes after the rest.
+    /// ⌘9. Always all of them: one the file leaves out comes after the rest.
     public var tools = Tool.allCases
 
     /// At the window's edges with the photo between them, or over the photo.
@@ -175,7 +175,7 @@ public struct ConfigHome: Sendable {
           background: "black",
 
           // The toolbar, in order: the first one there is ⌘1.
-          tools: ["raw", "crop", "adjust", "details", "color", "film", "vignette", "frame"],
+          tools: ["raw", "crop", "adjust", "curves", "details", "color", "film", "vignette", "frame"],
         }
 
         """

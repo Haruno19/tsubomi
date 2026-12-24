@@ -149,7 +149,7 @@ public actor Darkroom {
             case .raw: break
             case .crop: if request.painting == nil { image = crop(image, layer, isCut: !request.isCropping) }
             case .frame: if request.painting == nil, !request.isCropping, request.look == .edited { image = frame(image, layer) }
-            case .adjust, .details, .color, .film, .vignette: if request.look == .edited { image = apply(layer, to: image, showsMask: layer.id == request.painting) }
+            case .adjust, .curves, .details, .color, .film, .vignette: if request.look == .edited { image = apply(layer, to: image, showsMask: layer.id == request.painting) }
             }
         }
         return image
