@@ -159,6 +159,18 @@ The code is [`ProjectFile.swift`](Packages/TsubomiKit/Sources/TsubomiCore/Projec
 | `Release/` | What makes the `.dmg` |
 | `Sketches/` | The window's sketch, which the app was made from |
 
+## What's next
+
+Tsubomi was designed to have a small, defined set of features, and it has nearly all of them. One is still to come, at some point:
+
+- **Curves**
+
+Nothing else is planned. Bug fixes, performance and better results from what's there don't need a list: they're always next.
+
+## Contributing
+
+Bug fixes, performance and quality improvements to what already exists are welcome. Major features are likely to be declined unless they were agreed on in an issue first, and forking Tsubomi to make it your own is encouraged. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 Tsubomi is licensed under the [Apache License 2.0](LICENSE).
