@@ -4,7 +4,8 @@
 
 <h1 align="center">Tsubomi</h1>
 
-A small photo editor for the Mac, with RAW support: Adjust, Details, Color, Film, Vignette, Crop and Frame, in layers that stay editable, and nothing else. *Tsubomi* (蕾) is Japanese for bud.
+A small photo editor for the Mac, with RAW support. Adjust, Details, Color, Film, Vignette, Crop and Frame, in layers that stay editable.  
+Inspired by Google Snapseed.  
 
 <p align="center">
   <img width="800" alt="A photo in Tsubomi, with its layers on the left, the Adjust settings on the right and the tools along the bottom" src="docs/images/main-window.png" />
@@ -13,9 +14,9 @@ A small photo editor for the Mac, with RAW support: Adjust, Details, Color, Film
 ## Principles
 
 - **Essential.** A few tools, each with only the settings it needs. No library, no accounts, no dependencies besides Apple's frameworks.
-- **Your photos stay as they are.** The photo's own file is never written to. `⌘E` exports a new JPEG or PNG; `⌘S` saves a project, `IMG_1234.tsubomi`, with the photo and its layers in it, to go on with another day ([what's in it](#project-file)).
-- **Nothing waits.** Every change shows at once, whatever the photo's size.
-- **Everything has a key.** `⌘1` to `⌘8` are the tools in the order you arrange them, arrows move the settings, Space shows the photo without its edits. The menus show the rest.
+- **Dedicated project files.** Tsubomi projects save the editing layers indipendently, so you can come back to your project and have full control over it—[How it works](#project-file).
+- **Hackable.** One JSON5 config file, with hot-reload as soon as you save it.
+- **Ease of use.** Tsubomi is meant to be quick and intuitive. It features many keyboard shortcuts, as well as touchpad gestures like two-fingers swipes to regulare the sliders more naturally. 
 
 What it is and isn't, in detail, is in [docs/plan.md](docs/plan.md).
 
@@ -24,6 +25,7 @@ What it is and isn't, in detail, is in [docs/plan.md](docs/plan.md).
 Tsubomi needs a Mac with Apple silicon and macOS 26. Install it with [Homebrew](https://brew.sh):
 
 ```bash
+brew tap haruno19/tap
 brew install --cask haruno19/tap/tsubomi
 ```
 
@@ -55,7 +57,7 @@ swift test --package-path Packages/TsubomiKit
 
 ## Project file
 
-A `.tsubomi` is a folder that the Finder shows as one file (a *package*, like many Mac documents). Right-click one and choose **Show Package Contents** to look inside:
+A `.tsubomi` project, is a folder that the Finder shows as one file (a *package*, like many Mac documents). Right-click one and choose **Show Package Contents** to look inside:
 
 ```
 IMG_1234.tsubomi/
@@ -66,20 +68,13 @@ IMG_1234.tsubomi/
 └── Icon                    its icon in the Finder, in a hidden file macOS makes
 ```
 
-Only the photo and `edits.json` matter. The other two are for the Finder: macOS shows `QuickLook/Preview.jpg` when you press Space, with no extension needed. They're made again at every save, so they can be deleted.
-
-- **It holds all it needs.** Move it, send it, or delete the first photo: it still opens. On the same drive the copy of the photo takes no room, since macOS shares its contents (on APFS, which Macs use).
-- **It's never half saved.** Each save makes a whole new project aside and swaps it with the old one. Finder tags, the creation date and any file you put in it stay.
-- **You can always get out.** The original is right there, with or without Tsubomi.
+Only the photo and `edits.json` contain the _actual information_. The other two are for the Finder: macOS shows `QuickLook/Preview.jpg` when you press Space, with no extension needed.
 
 ### edits.json
 
-The photo's layers, in the order they're drawn, and only the settings that were changed. Nothing in it is a picture: opening a project draws the photo again from the original.
+Contains the photo's editing layers, in the order they're drawn, and only the settings that were changed. Nothing in it is a picture: just information, and opening a project draws the photo again dynamically from the original.
 
-It's where the edits stand, not how they got there: the steps `⌘Z` goes back through last until the photo is closed, and aren't saved.
-
-An example with nearly every tool, on fewer lines than Tsubomi writes it:
-
+An example with nearly every tool:
 ```json
 {
   "version": 1,
@@ -112,8 +107,8 @@ An example with nearly every tool, on fewer lines than Tsubomi writes it:
 
 | | |
 |---|---|
-| `version` | The format's, now 1. A Tsubomi that only knows older ones says so and doesn't open it |
-| `photo` | The photo's name in the package. Never a path |
+| `version` | The format's, for compatibility, currently `1`. A Tsubomi that only knows older ones says so and doesn't open it |
+| `photo` | The photo's name in the package. Never an external path |
 | `layers` | From the first drawn to the last. `raw` comes first, `crop` after the others and `frame` last, at most one of each. The rest can be there many times, in any order |
 
 Each layer has its `tool`, and whichever of these it needs:
@@ -129,7 +124,7 @@ Each layer has its `tool`, and whichever of these it needs:
 
 Places are parts of the photo, from 0 to 1, from its top left: `[0.5, 0.5]` is the middle at any size. A stroke's `points` are `x,y` pairs in one string, its `radius` is a part of the photo's longer side, and `softness` and `strength` go from 0 to 1. With `isErasing` it takes away from the strokes before it. Masks and the vignette's center are placed on the photo before it's turned and cropped, so a new crop never shifts them.
 
-The settings, with where they rest:
+The settings, and where they rest:
 
 | Tool | `values` | `choice` |
 |---|---|---|
@@ -142,9 +137,10 @@ The settings, with where they rest:
 | `crop` | `straighten` ±45 degrees, clockwise above 0 · `vertical` and `horizontal` ±100, for perspective | `Original` `1:1` `4:5` `3:2` `16:9` |
 | `frame` | `width` 0 to 100, rests at 20; 100 is a quarter of the longer side | `Black` `White` |
 
-Where it doesn't say, they rest at 0.
+Where it's not specified, they rest at 0.
 
-You can change `edits.json` by hand while the project is closed. A number out of range is brought back into it, but a tool, setting or choice that Tsubomi doesn't know stops the project from opening, rather than being dropped without a word. The preview and the icon catch up at the next `⌘S`.
+You can change `edits.json` by hand while the project is closed. A number out of range is brought back into it, but a tool, setting or choice that Tsubomi doesn't know stops the project from opening.  
+The preview and the icon catch up at the next `⌘S`.
 
 The code is [`ProjectFile.swift`](Packages/TsubomiKit/Sources/TsubomiCore/ProjectFile.swift) for the file and [`Tool.swift`](Packages/TsubomiKit/Sources/TsubomiCore/Tool.swift) for the settings.
 
@@ -161,11 +157,12 @@ The code is [`ProjectFile.swift`](Packages/TsubomiKit/Sources/TsubomiCore/Projec
 
 ## What's next
 
-Tsubomi was designed to have a small, defined set of features, and it has nearly all of them. One is still to come, at some point:
+Tsubomi was designed to have a small, defined set of features, and it alreayd covers nearly all of them.  
+Just one is still to come, at some point:
 
 - **Curves**
 
-Nothing else is planned. Bug fixes, performance and better results from what's there don't need a list: they're always next.
+Nothing else is planned.
 
 ## Contributing
 
