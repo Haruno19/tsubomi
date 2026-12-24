@@ -140,13 +140,69 @@ struct ImagingTests {
     @Test func aMaskSaysWhere() async throws {
         let photo = try photo()
         var layer = Layer(.adjust, [.brightness: 80])
-        layer.mask = [Stroke(points: [CGPoint(x: 0.25, y: 0.1), CGPoint(x: 0.25, y: 0.9)], radius: 0.1, softness: 0.3, strength: 1, isErasing: false)]
+        layer.mask.strokes = [Stroke(points: [CGPoint(x: 0.25, y: 0.1), CGPoint(x: 0.25, y: 0.9)], radius: 0.1, softness: 0.3, strength: 1, isErasing: false)]
         let before = try Pixels(photo.url), after = try await print(photo, [layer])
         #expect(after.light(0.25, 0.75) > before.light(0.25, 0.75) + 60)
         #expect(Pixels.far(after[0.75, 0.25], before[0.75, 0.25]) <= 1)
-        layer.mask.append(Stroke(points: [CGPoint(x: 0.25, y: 0.75)], radius: 0.1, softness: 0, strength: 1, isErasing: true))
+        layer.mask.strokes.append(Stroke(points: [CGPoint(x: 0.25, y: 0.75)], radius: 0.1, softness: 0, strength: 1, isErasing: true))
         let erased = try await print(photo, [layer])
         #expect(Pixels.far(erased[0.25, 0.75], before[0.25, 0.75]) <= 1 && erased.light(0.25, 0.25) > before.light(0.25, 0.25) + 60)
+    }
+
+    /// How much of the layer there is at a few places, from 0 to 1.
+    private func amounts(_ mask: Mask, _ places: [(Double, Double)]) throws -> [Double] {
+        var layer = Layer(.adjust), painter = MaskPainter()
+        layer.mask = mask
+        let size = CGSize(width: 600, height: 400), extent = CGRect(origin: .zero, size: size)
+        let grown = painter.mask(for: layer, of: size, over: extent), drawn = try #require(grown), context = CIContext(options: [.workingColorSpace: NSNull()])
+        return places.map { x, y in
+            var grey = [Float](repeating: 0, count: 4)
+            context.render(drawn, toBitmap: &grey, rowBytes: 16, bounds: CGRect(x: (x * 600).rounded(.down), y: ((1 - y) * 400).rounded(.down), width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+            return Double(grey[0])
+        }
+    }
+
+    @Test func aLinearMaskFadesAcross() throws {
+        let linear = Mask.Shape.linear(Mask.Linear(from: CGPoint(x: 0.5, y: 0.25), to: CGPoint(x: 0.5, y: 0.75)))
+        let places = [(0.1, 0.1), (0.9, 0.2), (0.2, 0.5), (0.8, 0.5), (0.5, 0.8), (0.1, 0.95)]
+        for (there, wanted) in zip(try amounts(Mask(linear), places), [1, 1, 0.5, 0.5, 0, 0]) { #expect(abs(there - wanted) < 0.01) }
+        for (there, wanted) in zip(try amounts(Mask(linear.flipped), places), [0, 0, 0.5, 0.5, 1, 1]) { #expect(abs(there - wanted) < 0.01) }
+        // Aslant, it's square to its line on the photo, which isn't square itself.
+        let aslant = try amounts(Mask(.linear(Mask.Linear(from: CGPoint(x: 0, y: 0), to: CGPoint(x: 1, y: 1)))), [(0.5, 0.5), (0.5 + 80.0 / 600, 0.5 - 120.0 / 400)])
+        #expect(abs(aslant[0] - 0.5) < 0.01 && abs(aslant[1] - 0.5) < 0.01)
+    }
+
+    @Test func aCircularMaskIsRound() throws {
+        let circle = Mask.Circle(center: CGPoint(x: 0.5, y: 0.5), radius: 0.2, softness: 0.5), shape = Mask.Shape.circle(circle)
+        // 120 pixels: past it in both directions, half way through its edge, and well inside.
+        let places = [(0.5, 0.5), (0.5 + 50.0 / 600, 0.5), (0.5 + 90.0 / 600, 0.5), (0.5, 0.5 + 90.0 / 400), (0.5 + 125.0 / 600, 0.5), (0.5, 0.5 - 125.0 / 400)]
+        for (there, wanted) in zip(try amounts(Mask(shape), places), [1, 1, 0.5, 0.5, 0, 0]) { #expect(abs(there - wanted) < 0.02) }
+        for (there, wanted) in zip(try amounts(Mask(shape.flipped), places), [0, 0, 0.5, 0.5, 1, 1]) { #expect(abs(there - wanted) < 0.02) }
+    }
+
+    /// The brush adds to a shape and erases from it, whichever was first.
+    @Test func aBrushGoesOverAShape() throws {
+        func dab(_ x: Double, _ strength: Double, isErasing: Bool) -> Stroke { Stroke(points: [CGPoint(x: x, y: 0.5)], radius: 0.05, softness: 0.2, strength: strength, isErasing: isErasing) }
+        let left = Mask.Shape.linear(Mask.Linear(from: CGPoint(x: 0.45, y: 0.5), to: CGPoint(x: 0.55, y: 0.5)))
+        let mask = Mask(left, strokes: [dab(0.2, 1, isErasing: true), dab(0.8, 0.6, isErasing: false), dab(0.3, 0.5, isErasing: true), dab(0.3, 0.8, isErasing: false)])
+        let there = try amounts(mask, [(0.2, 0.5), (0.05, 0.5), (0.95, 0.5), (0.8, 0.5), (0.3, 0.5)])
+        // Where the brush was last, there's as much as it leaves by itself.
+        let alone = try amounts(Mask(strokes: [dab(0.8, 0.6, isErasing: false), dab(0.3, 0.8, isErasing: false)]), [(0.8, 0.5), (0.3, 0.5)])
+        for (there, wanted) in zip(there, [0, 1, 0] + alone) { #expect(abs(there - wanted) < 0.01) }
+        #expect(alone[0] > 0.3 && alone[0] < alone[1] && alone[1] < 0.9)
+    }
+
+    /// A shape is where it was however closely it's looked at.
+    @Test func aShapeIsTheSameCloseUp() async throws {
+        let photo = try photo("large.png", 3600, 2400)
+        var layer = Layer(.adjust, [.brightness: 80])
+        layer.mask.shape = .circle(Mask.Circle(center: CGPoint(x: 0.3, y: 0.3), radius: 0.15))
+        var request = Darkroom.Request(Edits([layer]))
+        request.closeUp = .init(region: CGRect(x: 0.2, y: 0.2, width: 0.2, height: 0.2), scale: 1)
+        let print = try await Darkroom().print(photo, request), close = try #require(print.closeUp), part = Pixels(close.image), whole = Pixels(print.image)
+        for at in stride(from: 0.03, to: 1, by: 0.05) {
+            #expect(Pixels.far(part[at, 0.5], whole[close.region.minX + at * close.region.width, close.region.minY + 0.5 * close.region.height]) <= 3)
+        }
     }
 
     /// Drawn as the brush moves, it's what it is drawn all at once.
@@ -154,9 +210,9 @@ struct ImagingTests {
         let points = (0..<60).map { CGPoint(x: 0.1 + Double($0) * 0.013, y: 0.5 + sin(Double($0) / 6) * 0.3) }
         var growing = MaskPainter(), layer = Layer(.adjust)
         let size = CGSize(width: 600, height: 400)
-        layer.mask = [Stroke(radius: 0.06, softness: 0.6, strength: 0.7, isErasing: false)]
+        layer.mask.strokes = [Stroke(radius: 0.06, softness: 0.6, strength: 0.7, isErasing: false)]
         for point in points {
-            layer.mask[0].points.append(point)
+            layer.mask.strokes[0].points.append(point)
             _ = growing.mask(for: layer, of: size, over: CGRect(origin: .zero, size: size))
         }
         var fresh = MaskPainter()

@@ -20,7 +20,9 @@ struct ProjectFileTests {
         // As far as it goes, which isn't the same as untouched.
         raw.set(.recovery, to: 100)
         adjust.set(.contrast, to: 12)
-        adjust.mask = [Stroke(points: [CGPoint(x: 0.25, y: 0.5), CGPoint(x: 0.3333, y: 0.1)], radius: 0.05, softness: 0.5, strength: 1, isErasing: false)]
+        adjust.mask = Mask(.linear(Mask.Linear(from: CGPoint(x: 0.5, y: 0), to: CGPoint(x: 0.4, y: 0.6))),
+                           strokes: [Stroke(points: [CGPoint(x: 0.25, y: 0.5), CGPoint(x: 0.3333, y: 0.1)], radius: 0.05, softness: 0.5, strength: 1, isErasing: false)])
+        film.mask = Mask(.circle(Mask.Circle(center: CGPoint(x: 0.3, y: 0.6), radius: 0.2, softness: 0.35, isOutside: true)))
         color[.shadows] = CGPoint(x: -0.25, y: 0.5)
         crop.crop.turns = 1
         crop.crop.rect = CGRect(x: 0.1, y: 0, width: 1 / 3, height: 1)
@@ -114,8 +116,9 @@ struct ProjectFileTests {
     }
 
     @Test func whatItCantReadIsAnError() {
-        #expect(throws: TsubomiError.newerProject(file: "a")) { try ProjectFile.decode(Data(#"{"version": 2, "looks": []}"#.utf8), named: "a") }
+        #expect(throws: TsubomiError.newerProject(file: "a")) { try ProjectFile.decode(Data(#"{"version": 99, "looks": []}"#.utf8), named: "a") }
         for text in ["", "{}", #"{"version": 1, "layers": [{"tool": "glow"}]}"#, #"{"version": 1, "layers": [{"tool": "adjust", "values": {"glow": 1}}]}"#,
+                     #"{"version": 2, "layers": [{"tool": "adjust", "shape": {"radius": 0.2}}]}"#,
                      #"{"version": 1, "layers": [{"tool": "crop", "crop": {"turns": 0, "isSideways": false, "rect": [0, 0, 3, 1]}}]}"#] {
             #expect(throws: TsubomiError.unreadableProject(file: "a")) { try ProjectFile.decode(Data(text.utf8), named: "a") }
         }

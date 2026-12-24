@@ -22,7 +22,7 @@ struct SettingsPanel: View {
                     }
                 }
                 .padding(EdgeInsets(top: 14, leading: 10, bottom: 12, trailing: 4))
-                if model.isPainting { Brush(model: model) } else { items(of: layer) }
+                if let hand = model.hand { MaskSettings(model: model, layer: layer, hand: hand) } else { items(of: layer) }
                 if !isBare { Spacer(minLength: 0) }
             }
             .padding(EdgeInsets(top: 0, leading: 8, bottom: 8, trailing: 8))
@@ -127,54 +127,86 @@ private struct MaskButton: View {
 
     var body: some View {
         let hasMask = model.outline.open?.hasMask == true
-        Button(action: model.togglePainting) {
+        Button(action: model.toggleMask) {
             HStack(spacing: 5) {
-                Image(systemName: hasMask || model.isPainting ? "paintbrush.pointed.fill" : "paintbrush.pointed").font(.system(size: 11))
-                Text(model.isPainting ? "Done" : "Mask").font(.system(size: 12, weight: .medium))
+                Image(systemName: hasMask || model.isMasking ? "paintbrush.pointed.fill" : "paintbrush.pointed").font(.system(size: 11))
+                Text(model.isMasking ? "Done" : "Mask").font(.system(size: 12, weight: .medium))
             }
             .padding(.horizontal, 8).frame(height: 24)
-            .background(model.isPainting ? palette.accent.opacity(0.18) : palette.wash, in: .rect(cornerRadius: 7, style: .continuous))
-            .foregroundStyle(model.isPainting ? palette.accent : palette.dim)
+            .background(model.isMasking ? palette.accent.opacity(0.18) : palette.wash, in: .rect(cornerRadius: 7, style: .continuous))
+            .foregroundStyle(model.isMasking ? palette.accent : palette.dim)
         }
         .buttonStyle(.plain)
-        .help("Paint where it applies (M)")
+        .help("Choose where it applies (M)")
     }
 }
 
-private struct Brush: View {
+private struct MaskSettings: View {
     let model: AppModel
+    let layer: AppModel.Outline.Open
+    let hand: AppModel.Hand
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 2) {
-                mode("Paint", isErasing: false)
-                mode("Erase", isErasing: true)
+                choice("Brush", isChosen: hand == .brush, help: "Paint it (M)") { pick(.brush) }
+                choice("Linear", isChosen: hand == .linear, help: "Fade it from one side to the other (L)") { pick(.linear) }
+                choice("Circle", isChosen: hand == .circle, help: "Around a point, or everywhere else (C)") { pick(.circle) }
                 Spacer()
-                if model.outline.open?.hasMask == true {
+                if layer.hasMask {
                     Button("Clear", action: model.clearMask)
                     .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(palette.dim).padding(.trailing, 10)
                 }
             }
             .padding(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 0))
-            ForEach(AppModel.brushItems, id: \.self) { item in
+            if hand == .brush || layer.shape == hand {
+                HStack(spacing: 2) { ways }.padding(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 0))
+            }
+            ForEach(model.items, id: \.self) { item in
                 if case .dial(let dial) = item { DialRow(model: model, dial: dial) }
             }
-            if model.outline.open?.hasMask != true {
-                Text("Brush over the photo where \(model.outline.open?.tool.name ?? "") should apply.").font(.system(size: 11.5)).foregroundStyle(palette.dim)
-                    .fixedSize(horizontal: false, vertical: true).padding(10)
+            if let hint {
+                Text(hint).font(.system(size: 11.5)).foregroundStyle(palette.dim).fixedSize(horizontal: false, vertical: true).padding(10)
             }
         }
     }
 
-    private func mode(_ name: String, isErasing: Bool) -> some View {
-        let isChosen = model.isErasing == isErasing
-        return Text(name).font(.system(size: 11.5, weight: isChosen ? .medium : .regular)).foregroundStyle(isChosen ? palette.ink : palette.dim)
+    /// What `X` goes between.
+    @ViewBuilder private var ways: some View {
+        switch hand {
+        case .brush:
+            choice("Paint", isChosen: !model.isErasing, help: "Paint or erase (X)") { model.isErasing = false }
+            choice("Erase", isChosen: model.isErasing, help: "Paint or erase (X)") { model.isErasing = true }
+        case .linear:
+            choice("Flip", isChosen: false, help: "Fade it the other way (X)", action: model.flipMask)
+        case .circle:
+            let isOutside = if case .circle(let circle) = model.layer?.mask.shape { circle.isOutside } else { false }
+            choice("Inside", isChosen: !isOutside, help: "Inside or outside (X)") { if isOutside { model.flipMask() } }
+            choice("Outside", isChosen: isOutside, help: "Inside or outside (X)") { if !isOutside { model.flipMask() } }
+        }
+    }
+
+    private var hint: String? {
+        let place = layer.shape == nil ? "" : " It takes the place of the \(layer.shape == .linear ? "linear one" : "circle")."
+        return switch hand {
+        case .brush: layer.hasMask ? nil : "Brush over the photo where \(layer.tool.name) should apply."
+        case .linear: layer.shape == .linear ? nil : "Drag over the photo from where \(layer.tool.name) should apply to where it shouldn't." + place
+        case .circle: layer.shape == .circle ? nil : "Drag over the photo from the middle of where \(layer.tool.name) should apply." + place
+        }
+    }
+
+    private func pick(_ new: AppModel.Hand) { if new != hand { model.mask(with: new) } }
+
+    private func choice(_ name: String, isChosen: Bool, help: String, action: @escaping () -> Void) -> some View {
+        Text(name).font(.system(size: 11.5, weight: isChosen ? .medium : .regular)).foregroundStyle(isChosen ? palette.ink : palette.dim)
             .padding(.horizontal, 8).frame(height: 25)
             .background(isChosen ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
             .contentShape(.rect)
-            .onTapGesture { model.isErasing = isErasing }
-            .help("Paint or erase (X)")
+            .onTapGesture(perform: action)
+            .help(help)
+            .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction(.default, action)
     }
 }
 

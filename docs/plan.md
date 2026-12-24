@@ -37,7 +37,9 @@ Each is a table of what Snapseed's film makes of every color, worked out by `Fil
 
 - Clicking a tool adds a layer; clicking a layer opens it again. There's no Apply: a change is there as soon as it's made, and undone with ⌘Z. A layer left with nothing changed goes away.
 - Raw comes first, Crop after the layers and Frame last, so a new crop never shifts anything else. The layers in between can be dragged into another order.
-- A mask, painted with a brush, says where a layer applies.
+- A mask says where a layer applies: painted with a brush, fading from one side to the other (linear), or a circle.
+- A layer has one gradient or circle at most, and the brush adds to it and erases from it. For another there's another layer.
+- A linear mask or a circle is drawn by dragging over the photo, then moved by dragging it, and pulled by its ends or its edge. The gradient catches upright and level. The circle has a size and a softness, and applies inside it or outside.
 
 ## Window
 
@@ -82,7 +84,8 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 | `↑` `↓` | The setting before, the one after |
 | `←` `→` | Less, more; with Shift, ten times as much |
 | `⌥↑` `⌥↓` | The layer above, the one below |
-| `M` | Paint the layer's mask; `X` to erase |
+| `M` `L` `C` | The layer's mask: with the brush, linear, a circle; again when it's done |
+| `X` | In a mask, paint or erase; the gradient the other way; inside the circle or outside |
 | `R` `⇧R` | In Crop, a quarter turn each way |
 | `⌫` | Delete the layer |
 | Space, `⇧`Space | While held: without edits, the original |

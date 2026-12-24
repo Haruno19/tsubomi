@@ -27,7 +27,8 @@ struct PhotoView: View {
                 ZStack {
                     picture(print, frame.size)
                         .overlay { if model.isWhole { CropFrame(model: model) } }
-                        .overlay { if model.outline.open?.tool == .vignette, !model.isPainting, model.look == .edited { CenterHandle(model: model) } }
+                        .overlay { if model.outline.open?.tool == .vignette, !model.isMasking, model.look == .edited { CenterHandle(model: model) } }
+                        .overlay { if let hand = model.hand, hand != .brush, model.showsMask { ShapeFrame(model: model, hand: hand) } }
                         .contentShape(.rect)
                         .gesture(paint(on: frame), isEnabled: model.isPainting)
                         .pointerVisibility(model.isPainting ? .hidden : .automatic)
@@ -44,8 +45,8 @@ struct PhotoView: View {
                     }
                 }
                 .contentShape(.rect)
-                // Painting takes the drag; two fingers still move the photo then.
-                .gesture(pan, isEnabled: !model.isPainting)
+                // Masking takes the drag; two fingers still move the photo then.
+                .gesture(pan, isEnabled: !model.isMasking)
                 .onChange(of: framing, initial: true) { if isCurrent { loupe.framing = framing } }
                 .onChange(of: closeUp) { if isCurrent { model.look(closely: closeUp) } }
             }
@@ -197,6 +198,18 @@ private struct Pointer: NSViewRepresentable {
     }
 }
 
+/// Something to take hold of: white in black, to be seen on anything.
+private struct Dot: View {
+    let isHeld: Bool, isHovered: Bool
+
+    var body: some View {
+        Circle().fill(.white.opacity(isHeld ? 0.5 : isHovered ? 0.35 : 0.2)).strokeBorder(.white.opacity(0.95), lineWidth: 1.5)
+            .background { Circle().inset(by: -1).strokeBorder(.black.opacity(0.5), lineWidth: 1) }
+            .overlay { Circle().fill(.white).frame(width: 4, height: 4) }
+            .frame(width: Tune.centerHandle, height: Tune.centerHandle)
+    }
+}
+
 /// Where the vignette goes around, to be dragged. A double click puts it back
 /// in the photo's middle.
 private struct CenterHandle: View {
@@ -209,10 +222,7 @@ private struct CenterHandle: View {
         GeometryReader { space in
             // Cut away by a crop, it waits at the side it's past.
             let center = model.center ?? Layer.middle, at = CGPoint(x: min(max(center.x, 0), 1) * space.size.width, y: min(max(center.y, 0), 1) * space.size.height)
-            Circle().fill(.white.opacity(slip != nil ? 0.5 : isHovered ? 0.35 : 0.2)).strokeBorder(.white.opacity(0.95), lineWidth: 1.5)
-                .background { Circle().inset(by: -1).strokeBorder(.black.opacity(0.5), lineWidth: 1) }
-                .overlay { Circle().fill(.white).frame(width: 4, height: 4) }
-                .frame(width: Tune.centerHandle, height: Tune.centerHandle)
+            Dot(isHeld: slip != nil, isHovered: isHovered)
                 .contentShape(Circle().inset(by: -Tune.handleReach / 2))
                 .onHover { isHovered = $0 }
                 .pointerStyle(slip == nil ? .grabIdle : .grabActive)
@@ -243,6 +253,142 @@ private struct CenterHandle: View {
         let old = model.center
         model.center = isCaught ? Layer.middle : CGPoint(x: min(max(point.x / size.width, 0), 1), y: min(max(point.y / size.height, 0), 1))
         if isCaught, model.center != old { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+    }
+}
+
+/// A mask's gradient or circle. Dragged, it moves; by its ends or its edge it's
+/// pulled; and from anywhere else a new one is drawn. The photo is whole while
+/// it's there, so its places are the mask's.
+private struct ShapeFrame: View {
+    let model: AppModel
+    let hand: AppModel.Hand
+    @State private var hold: Hold?
+    @State private var hovered: Part?
+
+    private enum Part { case from, to, edge, all }
+
+    private struct Hold {
+        /// `nil` for a new one.
+        var part: Part?
+        var start: Mask.Shape?
+    }
+
+    /// Only if it's of the kind that's being made.
+    private var shape: Mask.Shape? { model.outline.open?.shape == hand ? model.layer?.mask.shape : nil }
+
+    var body: some View {
+        GeometryReader { space in
+            let size = space.size
+            ZStack {
+                Canvas { canvas, size in
+                    // Whole where all of the layer is, broken where there's none.
+                    func draw(_ line: Path, isWhole: Bool) {
+                        let dash: [CGFloat] = isWhole ? [] : [5, 4]
+                        canvas.stroke(line, with: .color(.black.opacity(0.45)), style: StrokeStyle(lineWidth: 3, dash: dash))
+                        canvas.stroke(line, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 1, dash: dash))
+                    }
+                    switch shape {
+                    case .linear(let linear):
+                        let from = point(linear.from, in: size), to = point(linear.to, in: size), length = max(hypot(to.x - from.x, to.y - from.y), 1), far = size.width + size.height
+                        let across = CGSize(width: -(to.y - from.y) / length * far, height: (to.x - from.x) / length * far)
+                        for (at, isWhole) in [(from, true), (to, false)] {
+                            draw(Path { $0.move(to: CGPoint(x: at.x - across.width, y: at.y - across.height)); $0.addLine(to: CGPoint(x: at.x + across.width, y: at.y + across.height)) }, isWhole: isWhole)
+                        }
+                    case .circle(let circle):
+                        let center = point(circle.center, in: size), radius = circle.radius * max(size.width, size.height), inner = radius * (1 - circle.softness)
+                        for (radius, isWhole) in [(radius, circle.isOutside), (inner, !circle.isOutside)] where radius > 0 {
+                            draw(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)), isWhole: isWhole)
+                        }
+                    case nil: break
+                    }
+                }
+                switch shape {
+                case .linear(let linear):
+                    Dot(isHeld: hold?.part == .from, isHovered: hovered == .from).position(point(linear.from, in: size))
+                    Dot(isHeld: hold?.part == .to, isHovered: hovered == .to).position(point(linear.to, in: size))
+                case .circle(let circle):
+                    Dot(isHeld: hold?.part == .all, isHovered: hovered == .all).position(point(circle.center, in: size))
+                case nil: EmptyView()
+                }
+            }
+            // Past the photo's sides too: an end may be right on one.
+            .contentShape(Rectangle().inset(by: -Tune.handleReach))
+            .onContinuousHover { phase in
+                if case .active(let at) = phase { hovered = part(at: at, in: size) } else { hovered = nil }
+            }
+            .pointerStyle(hold?.part != nil ? .grabActive : hold == nil && hovered != nil ? .grabIdle : .rectSelection)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in pull(drag, in: size) }.onEnded { _ in hold = nil })
+        }
+        .accessibilityElement()
+        .accessibilityLabel(hand == .linear ? "Linear mask" : "Circular mask")
+    }
+
+    private func point(_ place: CGPoint, in size: CGSize) -> CGPoint { CGPoint(x: place.x * size.width, y: place.y * size.height) }
+
+    private func part(at pointer: CGPoint, in size: CGSize) -> Part? {
+        func distance(_ place: CGPoint) -> CGFloat { hypot(pointer.x - place.x * size.width, pointer.y - place.y * size.height) }
+        switch shape {
+        case .linear(let linear):
+            let from = distance(linear.from), to = distance(linear.to)
+            if min(from, to) <= Tune.handleReach { return from < to ? .from : .to }
+            let start = point(linear.from, in: size), end = point(linear.to, in: size), way = CGSize(width: end.x - start.x, height: end.y - start.y)
+            let along = ((pointer.x - start.x) * way.width + (pointer.y - start.y) * way.height) / max(way.width * way.width + way.height * way.height, 1)
+            return (0...1).contains(along) ? .all : nil
+        case .circle(let circle):
+            let radius = circle.radius * max(size.width, size.height), away = distance(circle.center)
+            // However small it is, its middle still moves it.
+            if away <= min(Tune.handleReach, radius / 2) { return .all }
+            return abs(away - radius) <= Tune.handleReach ? .edge : away < radius ? .all : nil
+        case nil: return nil
+        }
+    }
+
+    private func pull(_ drag: DragGesture.Value, in size: CGSize) {
+        if hold == nil {
+            model.note()
+            hold = Hold(part: part(at: drag.startLocation, in: size), start: shape)
+        }
+        guard let hold, drag.translation != .zero else { return }
+        let long = max(size.width, size.height)
+        func place(_ at: CGPoint) -> CGPoint { CGPoint(x: min(max(at.x / size.width, 0), 1), y: min(max(at.y / size.height, 0), 1)) }
+        /// From where it started, so nothing jumps, and never off the photo.
+        func moved(_ start: CGPoint) -> CGPoint { place(CGPoint(x: start.x * size.width + drag.translation.width, y: start.y * size.height + drag.translation.height)) }
+        switch (hand, hold.part, hold.start) {
+        case (.linear, .from, .linear(var linear)):
+            linear.from = caught(moved(linear.from), beside: linear.to, in: size)
+            model.shapeMask(.linear(linear))
+        case (.linear, .to, .linear(var linear)):
+            linear.to = caught(moved(linear.to), beside: linear.from, in: size)
+            model.shapeMask(.linear(linear))
+        case (.linear, .all, .linear(let linear)):
+            // Both by as much as both can, or it would turn at the photo's edge.
+            let x = min(max(drag.translation.width / size.width, -min(linear.from.x, linear.to.x)), 1 - max(linear.from.x, linear.to.x))
+            let y = min(max(drag.translation.height / size.height, -min(linear.from.y, linear.to.y)), 1 - max(linear.from.y, linear.to.y))
+            model.shapeMask(.linear(Mask.Linear(from: CGPoint(x: linear.from.x + x, y: linear.from.y + y), to: CGPoint(x: linear.to.x + x, y: linear.to.y + y))))
+        case (.linear, _, _):
+            let from = place(drag.startLocation)
+            model.shapeMask(.linear(Mask.Linear(from: from, to: caught(place(drag.location), beside: from, in: size))))
+        case (.circle, .all, .circle(var circle)):
+            circle.center = moved(circle.center)
+            model.shapeMask(.circle(circle))
+        case (.circle, .edge, .circle(var circle)):
+            let center = point(circle.center, in: size)
+            func away(_ at: CGPoint) -> CGFloat { hypot(at.x - center.x, at.y - center.y) }
+            circle.radius = min(max(circle.radius + (away(drag.location) - away(drag.startLocation)) / long, Tune.leastCircle), 1)
+            model.shapeMask(.circle(circle))
+        case (.circle, _, _):
+            model.shapeMask(.circle(Mask.Circle(center: place(drag.startLocation), radius: min(max(hypot(drag.translation.width, drag.translation.height) / long, Tune.leastCircle), 1))))
+        case (.brush, _, _): break
+        }
+    }
+
+    /// It catches upright and level, as a horizon would have it.
+    private func caught(_ place: CGPoint, beside other: CGPoint, in size: CGSize) -> CGPoint {
+        let x = abs(place.x - other.x) * size.width, y = abs(place.y - other.y) * size.height, near = Tune.zeroHold / 2
+        var place = place
+        if x <= near, y > near { place.x = other.x } else if y <= near, x > near { place.y = other.y } else { return place }
+        if case .linear(let now) = shape, now.from.x != now.to.x, now.from.y != now.to.y { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        return place
     }
 }
 

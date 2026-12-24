@@ -88,7 +88,7 @@ public enum Dial: String, CaseIterable, Sendable {
     case strength, grainOpacity, grainSize, grainTexture
     case vignette, vignetteSize
     case width
-    case brushSize, brushSoftness, brushStrength
+    case maskSize, maskSoftness, maskStrength
 
     public var name: String {
         switch self {
@@ -97,10 +97,10 @@ public enum Dial: String, CaseIterable, Sendable {
         case .noise: "Noise reduction"
         case .rawSharpness: "Sharpening"
         case .grainOpacity: "Opacity"
-        case .grainSize, .vignetteSize, .brushSize: "Size"
+        case .grainSize, .vignetteSize, .maskSize: "Size"
         case .grainTexture: "Texture"
-        case .brushSoftness: "Softness"
-        case .brushStrength, .vignette: "Strength"
+        case .maskSoftness: "Softness"
+        case .maskStrength, .vignette: "Strength"
         default: rawValue.capitalized
         }
     }
@@ -111,7 +111,7 @@ public enum Dial: String, CaseIterable, Sendable {
         case .kelvin: 2000...12000
         case .straighten: -45...45
         case .recovery, .noise, .rawSharpness, .sharpness, .strength, .grainOpacity, .grainSize, .grainTexture,
-             .vignetteSize, .width, .brushSize, .brushSoftness, .brushStrength: 0...100
+             .vignetteSize, .width, .maskSize, .maskSoftness, .maskStrength: 0...100
         default: -100...100
         }
     }
@@ -121,9 +121,9 @@ public enum Dial: String, CaseIterable, Sendable {
     public var rest: Double {
         switch self {
         case .kelvin: 5500
-        case .strength, .brushStrength: 100
-        case .grainSize, .grainTexture, .vignetteSize, .brushSoftness: 50
-        case .brushSize: 30
+        case .strength, .maskStrength: 100
+        case .grainSize, .grainTexture, .vignetteSize, .maskSoftness: 50
+        case .maskSize: 30
         case .width: 20
         default: 0
         }

@@ -21,6 +21,57 @@ public struct Stroke: Equatable, Sendable {
     }
 }
 
+/// Where a layer applies; everywhere when empty.
+public struct Mask: Equatable, Sendable {
+    /// The brush adds to it and erases from it. There's only one: for another
+    /// there's another layer.
+    public var shape: Shape?
+    /// In the order they were made.
+    public var strokes: [Stroke]
+
+    public init(_ shape: Shape? = nil, strokes: [Stroke] = []) { (self.shape, self.strokes) = (shape, strokes) }
+
+    public var isEmpty: Bool { shape == nil && strokes.isEmpty }
+
+    public enum Shape: Equatable, Sendable {
+        case linear(Linear)
+        case circle(Circle)
+
+        /// Where it applied it doesn't, and where it didn't it does.
+        public var flipped: Shape {
+            switch self {
+            case .linear(let linear): return .linear(Linear(from: linear.to, to: linear.from))
+            case .circle(var circle):
+                circle.isOutside.toggle()
+                return .circle(circle)
+            }
+        }
+    }
+
+    /// All of the layer up to a line through `from`, and none past one through
+    /// `to`. From 0 to 1, from the photo's top left.
+    public struct Linear: Equatable, Sendable {
+        public var from: CGPoint
+        public var to: CGPoint
+
+        public init(from: CGPoint, to: CGPoint) { (self.from, self.to) = (from, to) }
+    }
+
+    public struct Circle: Equatable, Sendable {
+        /// From 0 to 1, from the photo's top left.
+        public var center: CGPoint
+        /// Of the photo's long side.
+        public var radius: Double
+        /// How much of the radius it fades along, from 0 to 1.
+        public var softness: Double
+        public var isOutside: Bool
+
+        public init(center: CGPoint, radius: Double, softness: Double = 0.5, isOutside: Bool = false) {
+            (self.center, self.radius, self.softness, self.isOutside) = (center, radius, softness, isOutside)
+        }
+    }
+}
+
 /// One use of a tool, with everything it's set to.
 public struct Layer: Identifiable, Equatable, Sendable {
     public let id: UUID
@@ -31,8 +82,7 @@ public struct Layer: Identifiable, Equatable, Sendable {
     public var choice = 0
     /// Which color, by the direction from the middle, and how much of it.
     public private(set) var tints: [Zone: CGPoint] = [:]
-    /// Where it applies; everywhere when empty.
-    public var mask: [Stroke] = []
+    public var mask = Mask()
     public var crop = Crop()
     /// Of the vignette, in the whole photo: from 0 to 1, from the top left.
     public var center = middle

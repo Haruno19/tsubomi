@@ -86,11 +86,13 @@ final class WindowInput {
             switch character {
             case " ": model.look(isShifted ? .original : .sameCrop)
             case "b": model.toggleBackground()
-            case "m": model.togglePainting()
+            case "m": model.mask(with: .brush)
+            case "l": model.mask(with: .linear)
+            case "c": model.mask(with: .circle)
             case "z": loupe.toggleActual()
-            case "x" where model.isPainting: model.isErasing.toggle()
+            case "x" where model.isMasking: model.flipMask()
             case "r" where model.layer?.tool == .crop: model.turn(clockwise: !isShifted)
-            case "\u{1B}": if model.notice != nil { model.dismissNotice() } else if model.isPainting { model.togglePainting() } else { model.close() }
+            case "\u{1B}": if model.notice != nil { model.dismissNotice() } else if model.isMasking { model.toggleMask() } else { model.close() }
             default: return false
             }
         }

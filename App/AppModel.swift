@@ -38,10 +38,15 @@ extension UTType {
     private(set) var outline = Outline()
     var focus: Item?
     private(set) var look = Darkroom.Look.edited
-    private(set) var isPainting = false
+    /// What the open layer's mask is being made with, while it is.
+    private(set) var hand: Hand?
     var isErasing = false
     /// The brush's settings, kept from one mask to the next.
     private(set) var brush = Layer(.adjust)
+
+    enum Hand: CaseIterable { case brush, linear, circle }
+    var isMasking: Bool { hand != nil }
+    var isPainting: Bool { hand == .brush }
 
     private(set) var config = Config()
     var showsLayers = true
@@ -69,6 +74,9 @@ extension UTType {
     /// All of the photo shows, so the crop can be laid over it. Not from the
     /// moment Crop opens: until it's drawn there's still the cut one.
     var isWhole: Bool { outline.open?.tool == .crop && look == .edited && drawn?.isCropping == true }
+
+    /// The same for a mask's shape: a crop may have moved everything.
+    var showsMask: Bool { isMasking && look == .edited && drawn?.painting == selected }
 
     private let darkroom = Darkroom()
     private let file = ProjectFile()
@@ -101,14 +109,18 @@ extension UTType {
     /// panels, the toolbar and the whole menu bar would be made anew each time.
     struct Outline: Equatable {
         struct Open: Equatable {
-            var id: Layer.ID, tool: Tool, choice: Int, isSideways: Bool, hasMask: Bool
+            var id: Layer.ID, tool: Tool, choice: Int, isSideways: Bool, hasMask: Bool, shape: Hand?
         }
         var open: Open?
         var hasLayers = false
     }
 
     private func outlined() {
-        let now = Outline(open: layer.map { .init(id: $0.id, tool: $0.tool, choice: $0.choice, isSideways: $0.crop.isSideways, hasMask: !$0.mask.isEmpty) }, hasLayers: !edits.layers.isEmpty)
+        let open = layer.map { layer in
+            let shape: Hand? = switch layer.mask.shape { case .linear: .linear; case .circle: .circle; case nil: nil }
+            return Outline.Open(id: layer.id, tool: layer.tool, choice: layer.choice, isSideways: layer.crop.isSideways, hasMask: !layer.mask.isEmpty, shape: shape)
+        }
+        let now = Outline(open: open, hasLayers: !edits.layers.isEmpty)
         if now != outline { outline = now }
     }
 
@@ -154,7 +166,7 @@ extension UTType {
                 project = isProject && !contents.isLoose ? url : nil
                 places = (Place(photo.url), project.map(Place.init))
                 (saved, exported) = (contents.edits.kept, nil)
-                (selected, focus, isPainting, closeUp, drawn) = (nil, nil, false, nil, nil)
+                (selected, focus, hand, closeUp, drawn) = (nil, nil, nil, nil, nil)
                 history = History(sameTouch: Tune.sameTouch)
                 loupe.reset()
                 notice = nil
@@ -332,7 +344,7 @@ extension UTType {
     private var wanted: Darkroom.Request {
         var request = Darkroom.Request(edits)
         (request.look, request.closeUp) = (look, closeUp)
-        request.painting = isPainting ? selected : nil
+        request.painting = isMasking ? selected : nil
         request.isCropping = layer?.tool == .crop && look == .edited
         // What will be kept doesn't show in the picture until Crop is closed,
         // so pulling a corner is no reason to draw it again.
@@ -416,7 +428,7 @@ extension UTType {
     /// Whatever was opened and not touched goes as it came.
     private func leave() {
         if let layer, layer.isUntouched { edits.remove(layer.id) }
-        (selected, focus, isPainting) = (nil, nil, false)
+        (selected, focus, hand) = (nil, nil, nil)
         loupe.makeRoom(false)
     }
 
@@ -448,7 +460,7 @@ extension UTType {
     // MARK: Changing
 
     /// Before a change: to go back to. Those to one item that follow closely
-    /// are taken as one.
+    /// are taken as one. The brush's settings aren't the photo's.
     func note(_ item: Item? = nil) {
         if !isPainting { history.note(edits, touch: item) }
     }
@@ -461,16 +473,31 @@ extension UTType {
         draw()
     }
 
-    func rest(of dial: Dial) -> Double { isPainting ? dial.rest : photo?.rest(of: dial) ?? dial.rest }
+    func rest(of dial: Dial) -> Double { photo?.rest(of: dial) ?? dial.rest }
     func track(of dial: Dial) -> Track { Track(dial, rest: rest(of: dial), length: Tune.settingLine, holds: (Tune.zeroHold, Tune.markHold)) }
 
+    /// By the setting and not by what's open: the rows on their way out still
+    /// show their own.
     func value(of dial: Dial) -> Double {
-        let layer = isPainting ? brush : layer
-        return layer?.values[dial] ?? rest(of: dial)
+        switch dial {
+        case .maskSize, .maskSoftness, .maskStrength:
+            if hand != .brush, let circle { return (dial == .maskSize ? circle.radius : circle.softness) * 100 }
+            return brush[dial]
+        default: return layer?.values[dial] ?? rest(of: dial)
+        }
     }
 
     func set(_ dial: Dial, to value: Double) {
-        if isPainting { brush.set(dial, to: value) } else { change { $0.set(dial, to: value, rest: rest(of: dial)) } }
+        switch hand {
+        case .brush: brush.set(dial, to: value)
+        case .circle:
+            guard var circle else { return }
+            // Never nothing, or there would be nothing to take hold of.
+            if dial == .maskSize { circle.radius = max(dial.settled(value) / 100, Tune.leastCircle) } else { circle.softness = dial.settled(value) / 100 }
+            change { $0.mask.shape = .circle(circle) }
+        case .linear: break
+        case nil: change { $0.set(dial, to: value, rest: rest(of: dial)) }
+        }
     }
 
     /// Along its line, with a tap from the trackpad where it catches.
@@ -483,7 +510,7 @@ extension UTType {
 
     func reset(_ dial: Dial) {
         note()
-        if isPainting { brush.reset(dial) } else { change { $0.reset(dial) } }
+        if isMasking { set(dial, to: dial.rest) } else { change { $0.reset(dial) } }
     }
 
     func choose(_ choice: Int) {
@@ -507,6 +534,7 @@ extension UTType {
         withAnimation(Tune.open) {
             self.edits = edits
             if layer == nil { leave() }
+            if let focus, !items.contains(focus) { self.focus = items.first }
             // Opened and left again, it would only be in the way.
             for layer in edits.layers where layer.isUntouched && layer.id != selected { self.edits.remove(layer.id) }
         }
@@ -537,37 +565,65 @@ extension UTType {
 
     // MARK: Masks
 
-    static let brushItems: [Item] = [.dial(.brushSize), .dial(.brushSoftness), .dial(.brushStrength)]
-    var items: [Item] { isPainting ? Self.brushItems : layer?.tool.items ?? [] }
+    var items: [Item] {
+        switch hand {
+        case .brush: [.dial(.maskSize), .dial(.maskSoftness), .dial(.maskStrength)]
+        case .linear: []
+        case .circle: outline.open?.shape == .circle ? [.dial(.maskSize), .dial(.maskSoftness)] : []
+        case nil: layer?.tool.items ?? []
+        }
+    }
 
     /// In points, on screen.
-    var brushRadius: CGFloat { Tune.leastBrush + brush.amount(.brushSize) * Tune.brushReach }
+    var brushRadius: CGFloat { Tune.leastBrush + brush.amount(.maskSize) * Tune.brushReach }
 
-    func togglePainting() {
+    private var circle: Mask.Circle? { if case .circle(let circle) = layer?.mask.shape { circle } else { nil } }
+
+    /// Asked again with the same one, it's done.
+    func mask(with new: Hand) {
         guard layer?.tool.isLayer == true else { return }
         withAnimation(Tune.open) {
-            isPainting.toggle()
+            hand = hand == new ? nil : new
             focus = items.first
         }
         draw()
     }
 
+    /// Goes on with what's there.
+    func toggleMask() { mask(with: hand ?? outline.open?.shape ?? .brush) }
+
+    /// Paints or erases; a shape goes the other way round.
+    func flipMask() {
+        guard let hand else { return }
+        if hand == .brush { return isErasing.toggle() }
+        guard outline.open?.shape == hand else { return }
+        note()
+        change { $0.mask.shape = $0.mask.shape?.flipped }
+    }
+
+    func shapeMask(_ shape: Mask.Shape) {
+        change { $0.mask.shape = shape }
+        // A new one has something to set.
+        if focus == nil { focus = items.first }
+    }
+
     /// `side` is the photo's long one as it's shown, in points.
     func startStroke(side: CGFloat) {
         history.note(edits)
-        change { $0.mask.append(Stroke(radius: brushRadius / side, softness: brush.amount(.brushSoftness), strength: brush.amount(.brushStrength), isErasing: isErasing)) }
+        change { $0.mask.strokes.append(Stroke(radius: brushRadius / side, softness: brush.amount(.maskSoftness), strength: brush.amount(.maskStrength), isErasing: isErasing)) }
     }
 
     func paint(_ point: CGPoint) {
         change { layer in
-            guard !layer.mask.isEmpty else { return }
-            layer.mask[layer.mask.count - 1].points.append(point)
+            guard !layer.mask.strokes.isEmpty else { return }
+            layer.mask.strokes[layer.mask.strokes.count - 1].points.append(point)
         }
     }
 
     func clearMask() {
         history.note(edits)
-        change { $0.mask = [] }
+        change { $0.mask = Mask() }
+        focus = items.first
     }
 
     // MARK: Arrows

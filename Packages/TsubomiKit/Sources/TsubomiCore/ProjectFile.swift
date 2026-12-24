@@ -14,7 +14,9 @@ import AppKit
 /// the first one. That costs next to nothing: on the same drive macOS shares
 /// the copy's contents, when it's saved again too.
 public actor ProjectFile {
-    private static let version = 1
+    /// 2 since masks have shapes: an older Tsubomi would open one without
+    /// them, and the layer would be everywhere.
+    private static let version = 2
     private static let edits = "edits.json"
     public static let pathExtension = "tsubomi"
 
@@ -129,28 +131,42 @@ public actor ProjectFile {
         var tints: [String: [Double]]?
         var crop: Frame?
         var center: [Double]?
+        var shape: Shape?
         var mask: [Touch]?
 
         struct Frame: Codable { var turns: Int, isSideways: Bool, rect: [Double] }
+        /// A mask's: the first two are a linear one's, the rest a circle's.
+        struct Shape: Codable { var from: [Double]?, to: [Double]?, center: [Double]?, radius: Double?, softness: Double?, isOutside: Bool? }
         /// Its points one after the other, x and y, so they stay on few lines.
         struct Touch: Codable { var radius: Double, softness: Double, strength: Double, isErasing: Bool, points: String }
 
         /// A ten-thousandth of the photo is less than a pixel.
         private static func short(_ value: Double) -> Double { (value * 10000).rounded() / 10000 }
+        private static func pair(_ point: CGPoint) -> [Double] { [short(point.x), short(point.y)] }
+
+        private static func point(_ pair: [Double]) throws -> CGPoint {
+            guard pair.count == 2 else { throw Unknown() }
+            return CGPoint(x: pair[0], y: pair[1])
+        }
 
         init(_ layer: Layer) {
             tool = layer.tool.rawValue
             if layer.choice > 0 { choice = layer.tool.choices[layer.choice] }
             if !layer.values.isEmpty { values = Dictionary(uniqueKeysWithValues: layer.values.map { ($0.rawValue, $1) }) }
-            if !layer.tints.isEmpty { tints = Dictionary(uniqueKeysWithValues: layer.tints.map { ($0.rawValue, [Self.short($1.x), Self.short($1.y)]) }) }
+            if !layer.tints.isEmpty { tints = Dictionary(uniqueKeysWithValues: layer.tints.map { ($0.rawValue, Self.pair($1)) }) }
             if layer.crop != Crop() {
                 let rect = layer.crop.rect
                 // Not shortened: a crop is exact.
                 crop = Frame(turns: layer.crop.turns, isSideways: layer.crop.isSideways, rect: [rect.minX, rect.minY, rect.width, rect.height])
             }
-            if layer.center != Layer.middle { center = [Self.short(layer.center.x), Self.short(layer.center.y)] }
-            if !layer.mask.isEmpty {
-                mask = layer.mask.map { stroke in
+            if layer.center != Layer.middle { center = Self.pair(layer.center) }
+            switch layer.mask.shape {
+            case .linear(let linear): shape = Shape(from: Self.pair(linear.from), to: Self.pair(linear.to))
+            case .circle(let circle): shape = Shape(center: Self.pair(circle.center), radius: Self.short(circle.radius), softness: circle.softness, isOutside: circle.isOutside)
+            case nil: break
+            }
+            if !layer.mask.strokes.isEmpty {
+                mask = layer.mask.strokes.map { stroke in
                     Touch(radius: Self.short(stroke.radius), softness: stroke.softness, strength: stroke.strength, isErasing: stroke.isErasing,
                           points: stroke.points.map { "\(Self.short($0.x)),\(Self.short($0.y))" }.joined(separator: " "))
                 }
@@ -170,8 +186,8 @@ public actor ProjectFile {
                 layer.values[dial] = dial.settled(value)
             }
             for (name, point) in tints ?? [:] {
-                guard let zone = Zone(rawValue: name), point.count == 2 else { throw Unknown() }
-                layer[zone] = CGPoint(x: point[0], y: point[1])
+                guard let zone = Zone(rawValue: name) else { throw Unknown() }
+                layer[zone] = try Self.point(point)
             }
             if let crop {
                 guard crop.rect.count == 4, (0...3).contains(crop.turns) else { throw Unknown() }
@@ -181,11 +197,17 @@ public actor ProjectFile {
                 layer.crop.turns = crop.turns
                 layer.crop.isSideways = crop.isSideways
             }
-            if let center {
-                guard center.count == 2 else { throw Unknown() }
-                layer.center = CGPoint(x: center[0], y: center[1])
+            if let center { layer.center = try Self.point(center) }
+            if let shape {
+                if let from = shape.from, let to = shape.to {
+                    layer.mask.shape = try .linear(Mask.Linear(from: Self.point(from), to: Self.point(to)))
+                } else if let center = shape.center, let radius = shape.radius {
+                    layer.mask.shape = try .circle(Mask.Circle(center: Self.point(center), radius: radius, softness: shape.softness ?? 0.5, isOutside: shape.isOutside ?? false))
+                } else {
+                    throw Unknown()
+                }
             }
-            layer.mask = try (mask ?? []).map { touch in
+            layer.mask.strokes = try (mask ?? []).map { touch in
                 let points = try touch.points.split(separator: " ").map { pair in
                     let numbers = pair.split(separator: ",").compactMap { Double($0) }
                     guard numbers.count == 2 else { throw Unknown() }

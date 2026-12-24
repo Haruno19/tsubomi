@@ -1,7 +1,7 @@
 import CoreImage
 import TsubomiCore
 
-/// Draws the brush's strokes as a grey picture: white where the layer applies.
+/// Draws masks as grey pictures: white where the layer applies.
 ///
 /// Painting only ever lightens and erasing only darkens, to the brush's
 /// strength and no further, so going over a place twice in a stroke does
@@ -17,25 +17,38 @@ struct MaskPainter {
         var canvas: CGContext
     }
 
-    private var drawn: [Layer.ID: Drawn] = [:]
+    private struct Key: Hashable { var layer: Layer.ID, isOverAll: Bool }
+    private var drawn: [Key: Drawn] = [:]
 
     mutating func forget() { drawn = [:] }
 
-    /// Over a photo standing at the origin. The canvas goes by the file's
-    /// size and not by `extent`, or a preview and a close-up a pixel apart
-    /// would each start it over.
+    /// Over a photo standing at the origin.
+    ///
+    /// The strokes don't know what shape is under them, so it can be dragged
+    /// about without drawing them again.
     mutating func mask(for layer: Layer, of photo: CGSize, over extent: CGRect) -> CIImage? {
+        guard let shape = layer.mask.shape else { return strokes(of: layer, isOverAll: false, photo, extent) }
+        let under = Kernels.shared.mask(shape, over: extent)
+        guard let under, !layer.mask.strokes.isEmpty, let least = strokes(of: layer, isOverAll: false, photo, extent), let most = strokes(of: layer, isOverAll: true, photo, extent) else { return under }
+        return Kernels.shared.painted(under, least: least, most: most)
+    }
+
+    /// Over nothing, or over a layer that's everywhere. The canvas goes by the
+    /// file's size and not by `extent`, or a preview and a close-up a pixel
+    /// apart would each start it over.
+    private mutating func strokes(of layer: Layer, isOverAll: Bool, _ photo: CGSize, _ extent: CGRect) -> CIImage? {
+        let key = Key(layer: layer.id, isOverAll: isOverAll), strokes = layer.mask.strokes
         let scale = Self.side / max(photo.width, photo.height)
         let width = max(1, Int((photo.width * scale).rounded())), height = max(1, Int((photo.height * scale).rounded()))
-        var kept = drawn[layer.id]
-        if kept?.canvas.width != width || kept?.canvas.height != height || !Self.goesOn(from: kept?.strokes ?? [], to: layer.mask) { kept = nil }
-        guard var kept = kept ?? Self.blank(width, height) else { return nil }
-        for (index, stroke) in layer.mask.enumerated() where index >= kept.strokes.count || stroke != kept.strokes[index] {
+        var kept = drawn[key]
+        if kept?.canvas.width != width || kept?.canvas.height != height || !Self.goesOn(from: kept?.strokes ?? [], to: strokes) { kept = nil }
+        guard var kept = kept ?? Self.blank(width, height, isOverAll ? 1 : 0) else { return nil }
+        for (index, stroke) in strokes.enumerated() where index >= kept.strokes.count || stroke != kept.strokes[index] {
             let done = index < kept.strokes.count ? kept.strokes[index].points.count : 0
             Self.draw(stroke, from: max(0, done - 1), on: kept.canvas)
         }
-        kept.strokes = layer.mask
-        drawn[layer.id] = kept
+        kept.strokes = strokes
+        drawn[key] = kept
         guard let image = kept.canvas.makeImage() else { return nil }
         return CIImage(cgImage: image)
             .transformed(by: CGAffineTransform(scaleX: extent.width / CGFloat(width), y: extent.height / CGFloat(height)))
@@ -52,10 +65,10 @@ struct MaskPainter {
         return grown == last
     }
 
-    private static func blank(_ width: Int, _ height: Int) -> Drawn? {
+    private static func blank(_ width: Int, _ height: Int, _ grey: CGFloat) -> Drawn? {
         guard let canvas = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                      space: CGColorSpace(name: CGColorSpace.linearGray)!, bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
-        canvas.setFillColor(gray: 0, alpha: 1)
+        canvas.setFillColor(gray: grey, alpha: 1)
         canvas.fill(CGRect(x: 0, y: 0, width: width, height: height))
         return Drawn(strokes: [], canvas: canvas)
     }

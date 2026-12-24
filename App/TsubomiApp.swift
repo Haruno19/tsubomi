@@ -96,7 +96,13 @@ private struct Menus: Commands {
                 Button(tool.name) { model.open(tool) }.keyboardShortcut(KeyEquivalent(Character("\(index + 1)"))).disabled(!hasPhoto)
             }
             Divider()
-            Button(model.isPainting ? "Stop Painting Mask" : "Paint Mask", action: model.togglePainting).keyboardShortcut("m", modifiers: []).disabled(!hasPhoto || model.outline.open?.tool.isLayer != true)
+            Group {
+                mask("Paint Mask", with: .brush, "m")
+                mask("Linear Mask", with: .linear, "l")
+                mask("Circular Mask", with: .circle, "c")
+            }
+            .disabled(!hasPhoto || model.outline.open?.tool.isLayer != true)
+            Button(model.hand != .brush ? "Flip Mask" : model.isErasing ? "Paint with Brush" : "Erase with Brush", action: model.flipMask).keyboardShortcut("x", modifiers: []).disabled(!hasPhoto || !model.isMasking)
             Button("Turn Clockwise") { model.turn(clockwise: true) }.keyboardShortcut("r", modifiers: []).disabled(!hasPhoto || model.outline.open?.tool != .crop)
             Button("Turn Counterclockwise") { model.turn(clockwise: false) }.keyboardShortcut("r", modifiers: .shift).disabled(!hasPhoto || model.outline.open?.tool != .crop)
         }
@@ -120,5 +126,9 @@ private struct Menus: Commands {
             Button(model.showsLayers ? "Hide Layers" : "Show Layers") { withAnimation(Tune.open) { model.showsLayers.toggle() } }.keyboardShortcut("s", modifiers: [.command, .control])
             Divider()
         }
+    }
+
+    private func mask(_ name: String, with hand: AppModel.Hand, _ key: KeyEquivalent) -> some View {
+        Button(model.hand == hand ? "Done with Mask" : name) { model.mask(with: hand) }.keyboardShortcut(key, modifiers: [])
     }
 }

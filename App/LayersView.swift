@@ -41,7 +41,7 @@ private struct LayerRow: View {
                 HStack(spacing: 5) {
                     Text(layer.tool.name).font(.system(size: 12.5, weight: .medium))
                     if !layer.mask.isEmpty {
-                        Image(systemName: "paintbrush.pointed.fill").font(.system(size: 9)).foregroundStyle(palette.dim).help("Only where its mask is painted")
+                        Image(systemName: "paintbrush.pointed.fill").font(.system(size: 9)).foregroundStyle(palette.dim).help("Only where its mask says")
                     }
                 }
                 Text(layer.summary.isEmpty ? "Nothing yet" : layer.summary).font(.system(size: 11)).foregroundStyle(palette.dim).lineLimit(1)

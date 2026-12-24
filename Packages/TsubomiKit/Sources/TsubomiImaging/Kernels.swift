@@ -48,12 +48,31 @@ struct Kernels: Sendable {
             guard layer[.grainOpacity] > 0 else { return image }
             return run("grain", over: image, [layer.amount(.grainOpacity), long / 1500 * (0.6 + layer.amount(.grainSize) * 2.4), layer.amount(.grainTexture)])
         case .vignette:
-            return run("vignette", over: image, [CIVector(x: extent.minX + layer.center.x * extent.width, y: extent.maxY - layer.center.y * extent.height), CIVector(x: extent.width / 2, y: extent.height / 2),
+            return run("vignette", over: image, [place(layer.center, in: extent), CIVector(x: extent.width / 2, y: extent.height / 2),
                                                  layer.amount(.vignette), layer.amount(.vignetteSize)])
         case .raw, .crop, .frame:
             return image
         }
     }
+
+    // MARK: Masks
+
+    /// Drawn here and not on a canvas: with only 256 greys a slow fade over an
+    /// even sky would show its steps.
+    func mask(_ shape: Mask.Shape, over extent: CGRect) -> CIImage? {
+        switch shape {
+        case .linear(let linear):
+            return all["linear_mask"]?.apply(extent: extent, arguments: [place(linear.from, in: extent), place(linear.to, in: extent)])
+        case .circle(let circle):
+            return all["circle_mask"]?.apply(extent: extent, arguments: [place(circle.center, in: extent), circle.radius * max(extent.width, extent.height), circle.softness, circle.isOutside ? 1 : 0])
+        }
+    }
+
+    /// The same strokes over nothing and over everything are the least and the
+    /// most they leave of whatever is under them.
+    func painted(_ shape: CIImage, least: CIImage, most: CIImage) -> CIImage { run("painted_mask", over: shape, [least, most]) }
+
+    private func place(_ point: CGPoint, in extent: CGRect) -> CIVector { CIVector(x: extent.minX + point.x * extent.width, y: extent.maxY - point.y * extent.height) }
 
     /// Brings what's brighter than white back below it.
     func recover(_ image: CIImage, by amount: Double) -> CIImage { run("recover", over: image, [amount]) }
@@ -151,6 +170,20 @@ struct Kernels: Sendable {
         float edge = smoothstep(reach * 0.55, reach * 0.55 + 0.95, length(p));
         return float4(s.rgb * exp2(strength * 3.0 * edge), s.a);
     }
+
+    // Both fade as an S, as the brush does.
+    [[stitchable]] float4 linear_mask(float2 from, float2 to, destination dest) {
+        float2 way = to - from;
+        float t = dot(dest.coord() - from, way) / max(dot(way, way), 1.0);
+        return float4(float3(1 - smoothstep(0.0, 1.0, t)), 1);
+    }
+
+    [[stitchable]] float4 circle_mask(float2 center, float radius, float softness, float outside, destination dest) {
+        float inside = 1 - smoothstep(min(1 - softness, 0.99), 1.0, length(dest.coord() - center) / max(radius, 1.0));
+        return float4(float3(mix(inside, 1 - inside, outside)), 1);
+    }
+
+    [[stitchable]] float4 painted_mask(sample_t s, sample_t least, sample_t most) { return clamp(s, least, most); }
 
     // Everything over the knee is squeezed into what's left below white, by
     // the brightest of the three so that colors keep their hue.
