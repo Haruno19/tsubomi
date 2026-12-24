@@ -39,7 +39,7 @@ struct ProjectFileTests {
     @Test func holdsThePhotoAndItsLayers() async throws {
         let folder = try folder(), photo = folder.appending(path: "IMG_1234.jpg"), project = folder.appending(path: "Garden.tsubomi"), file = ProjectFile()
         try Data("a photo".utf8).write(to: photo)
-        try await file.create(project, full, of: photo, thumbnail: Data("small".utf8))
+        try await file.create(project, full, of: photo, preview: Data("small".utf8), icon: nil)
         // It has all it needs, wherever it goes and whatever happens to the photo.
         try FileManager.default.removeItem(at: photo)
         let moved = folder.appending(path: "Elsewhere.tsubomi")
@@ -47,11 +47,26 @@ struct ProjectFileTests {
         let contents = try await file.open(moved)
         #expect(try contents.edits.layers.count == 7 && !contents.isLoose && Data(contentsOf: contents.photo) == Data("a photo".utf8))
         #expect(try moved.resourceValues(forKeys: [.isPackageKey]).isPackage == true)
+        let pictures = moved.appending(path: "QuickLook")
+        #expect(try Data(contentsOf: pictures.appending(path: "Preview.jpg")) == Data("small".utf8))
+        // Tagged in the Finder, which is to stay when it's saved again.
+        let tag = Data("tag".utf8), born = try moved.resourceValues(forKeys: [.creationDateKey]).creationDate, number = try FileManager.default.attributesOfItem(atPath: moved.path)[.systemFileNumber] as? Int
+        #expect(tag.withUnsafeBytes { setxattr(moved.path, "com.apple.metadata:_kMDItemUserTags", $0.baseAddress, tag.count, 0, 0) } == 0)
+        let icon = CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+        // One from when the picture had another name.
+        try Data("old".utf8).write(to: pictures.appending(path: "Thumbnail.jpg"))
+        try await file.update(moved, full, of: contents.photo, preview: Data("new".utf8), icon: icon)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: pictures.path) == ["Preview.jpg"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: moved.path).sorted() == ["IMG_1234.jpg", "Icon\r", "QuickLook", "edits.json"])
+        // To the Finder it's a new file, or it would show the icon it had.
+        #expect(try FileManager.default.attributesOfItem(atPath: moved.path)[.systemFileNumber] as? Int != number)
+        #expect(getxattr(moved.path, "com.apple.metadata:_kMDItemUserTags", nil, 0, 0, 0) == tag.count)
+        #expect(try moved.resourceValues(forKeys: [.creationDateKey]).creationDate == born && moved.resourceValues(forKeys: [.isPackageKey]).isPackage == true)
         // Again, from inside itself, with a layer that was opened and not touched.
-        try await file.update(moved, Edits([Layer(.vignette, [.vignette: 5]), Layer(.adjust)]), of: contents.photo, thumbnail: nil)
+        try await file.update(moved, Edits([Layer(.vignette, [.vignette: 5]), Layer(.adjust)]), of: contents.photo, preview: nil, icon: nil)
         #expect(try await file.open(moved).edits.layers.map(\.tool) == [.vignette])
         // And over another one.
-        try await file.create(moved, full, of: contents.photo, thumbnail: nil)
+        try await file.create(moved, full, of: contents.photo, preview: nil, icon: nil)
         #expect(try await file.open(moved).edits.layers.count == 7)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["Elsewhere.tsubomi"])
     }

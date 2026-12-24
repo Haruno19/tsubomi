@@ -209,11 +209,11 @@ extension UTType {
         let edits = edits.kept
         do {
             // Without one it's still a project.
-            let thumbnail = try? await darkroom.thumbnail(photo, edits)
+            let preview = try? await darkroom.preview(photo, edits), icon: CGImage? = if let preview { await ProjectIcon.of(preview) } else { nil }
             if isThere {
-                try await file.update(place, edits, of: photo.url, thumbnail: thumbnail)
+                try await file.update(place, edits, of: photo.url, preview: preview, icon: icon)
             } else {
-                try await file.create(place, edits, of: original, thumbnail: thumbnail)
+                try await file.create(place, edits, of: original, preview: preview, icon: icon)
             }
             if self.photo == photo { (project, saved, self.places) = (place, edits, (places.photo, Place(place))) }
             tell("Saved \(place.lastPathComponent)", showing: place)

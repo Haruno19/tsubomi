@@ -1,5 +1,4 @@
-import CoreGraphics
-import Foundation
+import AppKit
 
 /// A photo with its layers, to go on with another day.
 ///
@@ -8,11 +7,12 @@ import Foundation
 ///     IMG_1234.tsubomi
 ///         IMG_1234.RW2              the photo, as it was
 ///         edits.json                its layers
-///         QuickLook/Thumbnail.jpg   how it looks, for Quick Look
+///         QuickLook/Preview.jpg     how it looks: macOS shows it for the space bar
+///         Icon\r                    its icon, in a file macOS makes and hides
 ///
 /// With the photo in it, it can be moved or sent anywhere, whatever happens to
 /// the first one. That costs next to nothing: on the same drive macOS shares
-/// the copy's contents, and saving again writes only the layers.
+/// the copy's contents, when it's saved again too.
 public actor ProjectFile {
     private static let version = 1
     private static let edits = "edits.json"
@@ -43,20 +43,36 @@ public actor ProjectFile {
         return Contents(photo: url.appending(path: photo), edits: edits)
     }
 
-    /// Makes a new one, in the place of whatever is there. It's put there
-    /// whole: a drive pulled out half way leaves what there was.
-    public func create(_ url: URL, _ edits: Edits, of photo: URL, thumbnail: Data?) throws {
+    /// Makes a new one, in the place of whatever is there.
+    public func create(_ url: URL, _ edits: Edits, of photo: URL, preview: Data?, icon: CGImage?) throws {
+        try put(at: url) { new in
+            try FileManager.default.createDirectory(at: new, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: photo, to: new.appending(path: photo.lastPathComponent))
+            try write(edits, of: photo.lastPathComponent, preview, icon, in: new)
+            // One file to the Finder even where there's no Tsubomi.
+            var values = URLResourceValues(), new = new
+            values.isPackage = true
+            try? new.setResourceValues(values)
+        }
+    }
+
+    /// Only what changes: the photo in it stays, and whatever else is there.
+    public func update(_ url: URL, _ edits: Edits, of photo: URL, preview: Data?, icon: CGImage?) throws {
+        try put(at: url) { new in
+            try FileManager.default.copyItem(at: url, to: new)
+            try write(edits, of: photo.lastPathComponent, preview, icon, in: new)
+        }
+    }
+
+    /// It's made elsewhere and put there whole. A drive pulled out half way
+    /// leaves what there was, and the Finder sees a new file: of the same one it
+    /// would go on showing the first icon it had.
+    private func put(at url: URL, _ make: (URL) throws -> Void) throws {
         let files = FileManager.default
         let folder = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
         defer { try? files.removeItem(at: folder) }
-        var new = folder.appending(path: url.lastPathComponent, directoryHint: .isDirectory)
-        try files.createDirectory(at: new, withIntermediateDirectories: true)
-        try files.copyItem(at: photo, to: new.appending(path: photo.lastPathComponent))
-        try write(edits, of: photo.lastPathComponent, thumbnail, in: new)
-        // One file to the Finder even where there's no Tsubomi.
-        var values = URLResourceValues()
-        values.isPackage = true
-        try? new.setResourceValues(values)
+        let new = folder.appending(path: url.lastPathComponent, directoryHint: .isDirectory)
+        try make(new)
         if files.fileExists(atPath: url.path(percentEncoded: false)) {
             _ = try files.replaceItemAt(url, withItemAt: new)
         } else {
@@ -64,17 +80,18 @@ public actor ProjectFile {
         }
     }
 
-    /// Only the layers: the photo in it doesn't change.
-    public func update(_ url: URL, _ edits: Edits, of photo: URL, thumbnail: Data?) throws {
-        try write(edits, of: photo.lastPathComponent, thumbnail, in: url)
-    }
-
-    private func write(_ edits: Edits, of photo: String, _ thumbnail: Data?, in folder: URL) throws {
+    private func write(_ edits: Edits, of photo: String, _ preview: Data?, _ icon: CGImage?, in folder: URL) throws {
         try Self.encode(edits, of: photo).write(to: folder.appending(path: Self.edits), options: .atomic)
-        guard let thumbnail else { return }
+        if let icon {
+            let image = NSImage(cgImage: icon, size: NSSize(width: icon.width, height: icon.height))
+            _ = NSWorkspace.shared.setIcon(image, forFile: folder.path(percentEncoded: false), options: .excludeQuickDrawElementsIconCreationOption)
+        }
+        guard let preview else { return }
         let pictures = folder.appending(path: "QuickLook", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
-        try thumbnail.write(to: pictures.appending(path: "Thumbnail.jpg"), options: .atomic)
+        try preview.write(to: pictures.appending(path: "Preview.jpg"), options: .atomic)
+        // What it was called at first, when nothing showed it.
+        try? FileManager.default.removeItem(at: pictures.appending(path: "Thumbnail.jpg"))
     }
 
     // MARK: As text

@@ -100,8 +100,10 @@ The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any oth
 ## Files
 
 - Photos stay in their folders, external drives included. There's no library.
-- `⌘S` saves a project, `IMG_1234.tsubomi`: the photo as it was taken, its layers, and a small picture of how it looks. It's one file to the Finder, holds all it needs, and opens with its layers as they were left. The first time it asks where.
-- macOS opens projects in Tsubomi, since the app says they're its own: there's nothing to ask on the first launch. Their icon is a page with the app's on it. The Finder doesn't show the picture inside: macOS 27 can't read it from there by itself, and leaves apps' own previews off until they're turned on in System Settings.
+- `⌘S` saves a project, `IMG_1234.tsubomi`: the photo as it was taken, its layers, and a picture of how it looks. It's one file to the Finder, holds all it needs, and opens with its layers as they were left. The first time it asks where.
+- macOS opens projects in Tsubomi, since the app says they're its own: there's nothing to ask on the first launch.
+- In the Finder a project looks like its edited photo: the space bar shows it large, and its icon is the photo with the app's icon on a corner. Both are in the project, so no extension is needed.
+- Each save puts a whole new project in the place of the old one: it's never half saved, and the Finder shows the new icon. Tags given in the Finder stay.
 - `⌘E` exports a finished JPEG or PNG, and nothing beside it.
 - Nothing is written unless it's asked for. Quitting, closing the window or opening another photo asks first about edits that would be lost: those neither saved nor exported, and in a project those not saved.
 - RAW is read by macOS. The author's camera is a Panasonic Lumix LX5, which macOS 27.2 lists as supported.

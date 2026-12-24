@@ -13,7 +13,8 @@ import UniformTypeIdentifiers
 public actor Darkroom {
     /// More than a 14-inch window shows at once.
     public static let previewSide: CGFloat = 2400
-    private static let thumbnailSide: CGFloat = 1024
+    /// As large as the Finder shows a project for the space bar.
+    private static let quickLookSide: CGFloat = 2048
     private static let maskTint = CIColor(red: 0.9, green: 0.22, blue: 0.16)
 
     private let context: CIContext
@@ -216,11 +217,11 @@ public actor Darkroom {
 
     // MARK: Exporting
 
-    /// A small one of the finished photo, for Quick Look.
-    public func thumbnail(_ photo: Photo, _ edits: Edits) throws -> Data? {
+    /// The finished photo as a project holds it, to be seen without opening it.
+    public func preview(_ photo: Photo, _ edits: Edits) throws -> Data? {
         turn(to: photo)
         let request = Request(edits), image = try finish(source(photo, request, side: Self.previewSide), request)
-        let small = Self.scaled(image, by: min(1, Self.thumbnailSide / max(image.extent.width, image.extent.height)))
+        let small = Self.scaled(image, by: min(1, Self.quickLookSide / max(image.extent.width, image.extent.height)))
         return context.jpegRepresentation(of: small, colorSpace: CGColorSpace(name: CGColorSpace.displayP3)!)
     }
 
