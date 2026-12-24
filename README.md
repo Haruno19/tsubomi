@@ -57,3 +57,7 @@ swift test --package-path Packages/TsubomiKit
 | `Films/` | How the films were matched, and the chart to match them with |
 | `Release/` | What makes the `.dmg` |
 | `Sketches/` | The window's sketch, which the app was made from |
+
+## License
+
+Tsubomi is licensed under the [Apache License 2.0](LICENSE).
