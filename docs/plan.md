@@ -10,7 +10,7 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 | **Adjust** | layer | Brightness, contrast, saturation, ambiance, highlights, shadows, temperature |
 | **Details** | layer | Structure, sharpness |
 | **Color** | layer | Color grading: a tint each for shadows, midtones and highlights, and the balance between them |
-| **Curves** | layer | How light each tone comes out, from black to white, as a line pulled up or down at any point: one for the three colors together, and one each for red, green and blue |
+| **Curves** | layer | How light each tone comes out, from black to white, as a line pulled up or down at any point: one for the three colors together, one each for red, green and blue, and one for the luminance |
 | **Film** | layer | A film and its strength; grain, with size, opacity and texture |
 | **Vignette** | layer | Strength, size, and its center, dragged on the photo |
 | **Crop** | once, after the layers | Free or at a ratio, quarter turns, straightening, perspective |
@@ -36,7 +36,7 @@ Each is a table of what Snapseed's film makes of every color, worked out by `Fil
 
 ### Curves
 
-A line for the three colors together, and one each for red, green and blue, which come before it. Color can't do their job: a tint there goes to the shadows, the midtones or the highlights, and never makes anything lighter or darker. Here one color is made lighter or darker, at any tone.
+The five Snapseed has: RGB, for the three colors together; red, green and blue, which come before it; and luminance, which comes after. RGB makes colors stronger as it adds contrast, and luminance leaves them as they are, only lighter or darker. Color can't do the job of red, green and blue: a tint there goes to the shadows, the midtones or the highlights, and never makes anything lighter or darker. Here one color is made lighter or darker, at any tone.
 
 - The line starts straight. Pressed, it gets a point there, to be dragged; a double click takes a point away, or puts an end back in its corner. A point catches where the tone is as it was.
 - Between two points it never goes past either, so lifting the midtones doesn't cut off the highlights.

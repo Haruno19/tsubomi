@@ -78,21 +78,40 @@ struct ImagingTests {
         check(try await print(photo, [layer]), layer[.all])
     }
 
+    /// It makes a color lighter or darker without making it another one: red,
+    /// green and blue stay as far from each other as they were.
+    @Test func theLuminancesCurveKeepsColors() async throws {
+        let colors = [[60, 120, 200], [128, 128, 128], [170, 90, 60], [250, 30, 40], [6, 6, 40]], photo = try Photo(url: Samples.write(Samples.stripes(colors), "colors.png", in: Samples.folder()))
+        func luma(_ color: [Int]) -> Double { (0.2126 * Double(color[0]) + 0.7152 * Double(color[1]) + 0.0722 * Double(color[2])) / 255 }
+        var layer = Layer(.curves)
+        layer[.luminance] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 0.45, y: 0.57), CGPoint(x: 1, y: 1)])!
+        let lighter = try await print(photo, [layer])
+        for (index, color) in colors.enumerated() {
+            let there = lighter[(Double(index) + 0.5) / 5, 0.5], next = layer[.luminance].value(at: luma(color))
+            #expect(abs(luma(there) - next) <= 2.0 / 255, "\(color): \(there)")
+            // The vivid red has no room above it, so it's less red instead.
+            if index != 3 { #expect(Pixels.far(there, color.map { Int((Double($0) + (next - luma(color)) * 255).rounded()) }) <= 2, "\(color): \(there)") }
+        }
+        layer[.luminance] = Curve([CGPoint(x: 0.1, y: 0), CGPoint(x: 1, y: 1)])!
+        let darker = try await print(photo, [layer])
+        #expect(Pixels.far(darker[0.9, 0.5], [0, 0, 0]) <= 1, "what's too dark is black, and not blue")
+    }
+
     /// Lighter than white there's still something, for a later layer to bring
     /// back. But where white is made darker, nothing is left lighter than it.
-    @Test func aCurveKeepsWhatsPastWhite() async throws {
+    @Test(arguments: [Curve.Channel.all, .luminance]) func aCurveKeepsWhatsPastWhite(_ channel: Curve.Channel) async throws {
         let photo = try Photo(url: Samples.write(Samples.stripes([[215, 215, 215], [250, 250, 250]]), "light.png", in: Samples.folder()))
         let lighter = Layer(.adjust, [.highlights: 100]), darker = Layer(.adjust, [.brightness: -100])
         var middle = Layer(.curves), white = Layer(.curves)
-        middle[.all] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 0.5, y: 0.6), CGPoint(x: 1, y: 1)])!
-        white[.all] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 0.8)])!
+        middle[channel] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 0.5, y: 0.6), CGPoint(x: 1, y: 1)])!
+        white[channel] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 0.8)])!
         let without = try await print(photo, [lighter, darker]), with = try await print(photo, [lighter, middle, darker]), capped = try await print(photo, [lighter, white])
         #expect(try await print(photo, [lighter]).light(0.25, 0.5) == 765)
         #expect(Pixels.far(without[0.25, 0.5], with[0.25, 0.5]) <= 2 && Pixels.far(without[0.75, 0.5], with[0.75, 0.5]) <= 2)
         for x in [0.25, 0.75] { #expect(Pixels.far(capped[x, 0.5], [204, 204, 204]) <= 2) }
         // With one color's white made darker, it all has the tint white has.
         var red = Layer(.curves)
-        red[.red] = white[.all]
+        red[.red] = white[channel]
         let tinted = try await print(photo, [lighter, red])
         for x in [0.25, 0.75] { #expect(Pixels.far(tinted[x, 0.5], [204, 255, 255]) <= 2) }
     }
@@ -206,10 +225,10 @@ struct ImagingTests {
     @Test func whatWasDrawnBeforeDoesntMatter() async throws {
         let photo = try photo("a.png", 240, 160)
         let line = Curve([CGPoint(x: 0, y: 0.1), CGPoint(x: 0.4, y: 0.6), CGPoint(x: 1, y: 0.95)])!
-        var color = Layer(.color), curves = Layer(.curves)
+        var color = Layer(.color), curves = Layer(.curves), luminance = Layer(.curves)
         color[.shadows] = CGPoint(x: -0.6, y: 0.4)
-        (curves[.all], curves[.blue]) = (line, line)
-        let layers = [Layer(.adjust, [.brightness: 50, .shadows: 30]), Layer(.details, [.structure: 60]), color, curves, Layer(.film, [.grainOpacity: 40], choice: 2), Layer(.film, [.grainOpacity: 40]), Layer(.vignette, [.vignette: -70])]
+        (curves[.all], curves[.blue], luminance[.luminance]) = (line, line, line)
+        let layers = [Layer(.adjust, [.brightness: 50, .shadows: 30]), Layer(.details, [.structure: 60]), color, curves, luminance, Layer(.film, [.grainOpacity: 40], choice: 2), Layer(.film, [.grainOpacity: 40]), Layer(.vignette, [.vignette: -70])]
         let linear = Mask.Shape.linear(Mask.Linear(from: CGPoint(x: 0.3, y: 0.3), to: CGPoint(x: 0.6, y: 0.7))), circle = Mask.Shape.circle(Mask.Circle(center: CGPoint(x: 0.4, y: 0.4), radius: 0.25))
         let stroke = Stroke(points: [CGPoint(x: 0.2, y: 0.6), CGPoint(x: 0.8, y: 0.6)], radius: 0.1, softness: 0.5, strength: 1, isErasing: false)
         var requests: [Darkroom.Request] = []

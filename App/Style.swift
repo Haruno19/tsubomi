@@ -91,6 +91,7 @@ struct Palette: Equatable {
     func color(of channel: Curve.Channel) -> Color {
         switch channel {
         case .all: ink
+        case .luminance: dim
         case .red: isBlack ? Color(0xE8705C) : Color(0xB23A28)
         case .green: isBlack ? Color(0x7CBF74) : Color(0x3B7A35)
         case .blue: isBlack ? Color(0x6E9CEB) : Color(0x2C5DB8)

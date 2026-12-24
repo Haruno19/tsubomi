@@ -353,7 +353,7 @@ private struct CurveGraph: View {
                     let isChosen = channel == model.channel
                     Text(channel.name).font(.system(size: 11.5, weight: isChosen ? .medium : .regular))
                         .foregroundStyle(isChosen ? (model.focus == .choice ? palette.accent : palette.ink) : palette.dim)
-                        .padding(.horizontal, 8).frame(height: 25)
+                        .fixedSize().padding(.horizontal, 5).frame(height: 25)
                         .background(isChosen ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
                         .contentShape(.rect)
                         .onTapGesture { model.choose(channel) }
@@ -361,7 +361,7 @@ private struct CurveGraph: View {
                         .accessibilityAction { model.choose(channel) }
                 }
             }
-            .padding(.leading, -6)
+            .padding(.leading, -5)
             ZStack {
                 Canvas { canvas, _ in
                     var quarters = Path()
@@ -404,7 +404,7 @@ private struct CurveGraph: View {
             }
             .font(.system(size: 12.5))
             if curve.isStraight {
-                Text("Pull the line up for \(model.channel == .all ? "lighter, down for darker" : "more \(model.channel.rawValue), down for less"). A double click takes a point away.").font(.system(size: 11.5)).foregroundStyle(palette.dim)
+                Text("Pull the line up for \([.all, .luminance].contains(model.channel) ? "lighter, down for darker" : "more \(model.channel.rawValue), down for less"). A double click takes a point away.").font(.system(size: 11.5)).foregroundStyle(palette.dim)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

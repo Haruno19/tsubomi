@@ -15,6 +15,7 @@ struct ProjectFileTests {
         var raw = Layer(.raw), adjust = Layer(.adjust), color = Layer(.color), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3), vignette = Layer(.vignette, [.vignette: -40]), curves = Layer(.curves)
         curves[.all] = Curve([CGPoint(x: 0, y: 0.05), CGPoint(x: 0.3333, y: 0.4), CGPoint(x: 1, y: 0.96)])!
         curves[.blue] = Curve([CGPoint(x: 0, y: 0.1), CGPoint(x: 1, y: 1)])!
+        curves[.luminance] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 0.6, y: 0.5), CGPoint(x: 1, y: 1)])!
         vignette.center = CGPoint(x: 0.3125, y: 0.7)
         // At the usual rest, but the file's own is another.
         raw.set(.kelvin, to: 5500, rest: 4830)

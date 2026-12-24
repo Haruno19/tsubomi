@@ -121,8 +121,8 @@ Each layer has its `tool`, and whichever of these it needs:
 | `values` | Its settings, by name. One that's missing is at rest |
 | `choice` | The film, the crop's ratio or the frame's color. Missing for no film, a free crop or no frame |
 | `tints` | For `color`: `[x, y]` for `shadows`, `midtones` and `highlights`, a point on the color wheel, `x` to the right and `y` up. `[0, 0]` is the middle and no tint, 1 away is the edge. Red is to the right, and the hues go round counterclockwise |
-| `curve` | For `curves`, the one for the three colors together: its points from the left, as `x,y` pairs in one string, from how light a tone is to how light it becomes, 0 for black and 1 for white. There are at least two, and before the first and after the last it's level. Missing when it's straight |
-| `channels` | For `curves`: the same for `red`, `green` and `blue` on their own. They come first, and the `curve` goes over what they made |
+| `curve` | For `curves`, the RGB one, for the three colors together: its points from the left, as `x,y` pairs in one string, from how light a tone is to how light it becomes, 0 for black and 1 for white. There are at least two, and before the first and after the last it's level. Missing when it's straight |
+| `channels` | For `curves`: the same for `red`, `green` and `blue` on their own, which come before the `curve`, and for `luminance`, which comes after it and keeps the colors as they are |
 | `center` | For `vignette`: `[x, y]`. Missing for the photo's middle |
 | `crop` | For `crop`: quarter `turns` clockwise, from 0 to 3; the `rect` that's kept of the turned photo, `[x, y, width, height]`; and `isSideways`, for a ratio the other way round, 5:4 for `4:5`. Missing when nothing is turned or cut |
 | `shape` | A mask's gradient or circle, at most one. A gradient is all there up to `from` and gone past `to`. A circle has a `center`, a `radius`, and how much of it fades, its `softness`; with `isOutside` the layer is everywhere else |

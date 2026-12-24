@@ -84,7 +84,8 @@ public struct Layer: Identifiable, Equatable, Sendable {
     public private(set) var tints: [Zone: CGPoint] = [:]
     public var mask = Mask()
     public var crop = Crop()
-    /// Only what was changed. The three colors' own come before the one for all.
+    /// Only what was changed. The three colors' own come before the one
+    /// for all, and the luminance's after.
     public private(set) var curves: [Curve.Channel: Curve] = [:]
     /// Of the vignette, in the whole photo: from 0 to 1, from the top left.
     public var center = middle

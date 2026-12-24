@@ -48,7 +48,10 @@ struct Kernels: Sendable {
             return run("adjust", over: image, [blurred(image, 0.02), layer.amount(.brightness), layer.amount(.contrast), layer.amount(.saturation), layer.amount(.ambiance),
                                                layer.amount(.highlights), layer.amount(.shadows), layer.amount(.temperature)])
         case .curves:
-            return run("curves", over: image, [layer.applyCurves(to: image), layer.white])
+            let done = run("curves", over: image, [image.curved(layer.tones), layer.white]), line = layer[.luminance]
+            guard !line.isStraight else { return done }
+            let greys = run("greys", over: done, []).curved { Array(repeating: line.value(at: $0), count: 3) }
+            return run("luminance", over: done, [greys, line.value(at: 1)])
         case .details:
             return run("details", over: image, [blurred(image, 0.012), blurred(image, 0.0006), layer.amount(.structure), layer.amount(.sharpness)])
         case .color:
@@ -147,6 +150,20 @@ struct Kernels: Sendable {
     [[stitchable]] float4 curves(sample_t s, sample_t curved, float3 white) {
         float3 c = encoded(s.rgb);
         return float4(decoded(encoded(curved.rgb) + min(c, 0.0) + (any(white < 1) ? float3(0) : max(c - 1, 0.0))), s.a);
+    }
+
+    // How light each place is, for a curve to change.
+    [[stitchable]] float4 greys(sample_t s) { return float4(decoded(float3(luma(encoded(s.rgb)))), s.a); }
+
+    // As light as the curve says, and the same color. Where that would go past
+    // black or white there's less of the color, not another one.
+    [[stitchable]] float4 luminance(sample_t s, sample_t curved, float white) {
+        float3 c = encoded(s.rgb);
+        float l = luma(c), next = encoded(curved.rgb).g + min(l, 0.0) + (white < 1 ? 0.0 : max(l - 1, 0.0));
+        float low = min(c.r, min(c.g, c.b)), high = max(c.r, max(c.g, c.b));
+        float least = min(low, 0.0), most = white < 1 ? 1.0 : max(high, 1.0);
+        float room = min((next - least) / max(l - low, 1e-4), (most - next) / max(high - l, 1e-4));
+        return float4(decoded(next + (c - l) * saturate(room)), s.a);
     }
 
     [[stitchable]] float4 details(sample_t s, sample_t wide, sample_t fine, float structure, float sharpness) {

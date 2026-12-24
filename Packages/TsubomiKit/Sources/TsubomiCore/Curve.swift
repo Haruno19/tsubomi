@@ -3,13 +3,14 @@ import CoreGraphics
 /// How light each tone comes out: a smooth line through a few points, where x
 /// is how light it is and y how light it becomes. Both go from 0, black, to 1.
 public struct Curve: Equatable, Sendable {
-    /// What a curve is for: the three colors together, or one of them. Color
-    /// tints the shadows without making them lighter; more red in them here
-    /// is more light, too, and at any tone.
+    /// What a curve is for: the three colors together, one of them, or only
+    /// how light they are. Color tints the shadows without making them lighter;
+    /// more red in them here is more light, too, and at any tone. More contrast
+    /// for the three together makes colors stronger; the luminance's doesn't.
     public enum Channel: String, CaseIterable, Sendable {
-        case all, red, green, blue
+        case all, red, green, blue, luminance
 
-        public var name: String { rawValue.capitalized }
+        public var name: String { self == .all ? "RGB" : rawValue.capitalized }
     }
 
     /// From the left. The first and the last are its ends, always there.
