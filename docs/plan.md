@@ -8,9 +8,9 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 |---|---|---|
 | **Raw** | once, first | Exposure, highlight recovery, temperature, tint, noise reduction, sharpening. Only there for RAW files |
 | **Adjust** | layer | Brightness, contrast, saturation, ambiance, highlights, shadows, temperature |
-| **Curves** | layer | How light each tone comes out, from black to white, as a line pulled up or down at any point: one for the three colors together, and one each for red, green and blue |
 | **Details** | layer | Structure, sharpness |
 | **Color** | layer | Color grading: a tint each for shadows, midtones and highlights, and the balance between them |
+| **Curves** | layer | How light each tone comes out, from black to white, as a line pulled up or down at any point: one for the three colors together, and one each for red, green and blue |
 | **Film** | layer | A film and its strength; grain, with size, opacity and texture |
 | **Vignette** | layer | Strength, size, and its center, dragged on the photo |
 | **Crop** | once, after the layers | Free or at a ratio, quarter turns, straightening, perspective |

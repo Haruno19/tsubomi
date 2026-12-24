@@ -135,7 +135,7 @@ struct ConfigTests {
 
     @Test func toolsAreAlwaysAllThere() throws {
         let config = try Config(text: #"{ tools: ["film", "crop", "film"] }"#)
-        #expect(config.tools == [.film, .crop, .raw, .adjust, .curves, .details, .color, .vignette, .frame])
+        #expect(config.tools == [.film, .crop, .raw, .adjust, .details, .color, .curves, .vignette, .frame])
     }
 
     @Test func aMistakeSaysWhatTheNamesAre() {

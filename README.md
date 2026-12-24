@@ -4,7 +4,7 @@
 
 <h1 align="center">Tsubomi</h1>
 
-A small photo editor for the Mac, with RAW support. Adjust, Curves, Details, Color, Film, Vignette, Crop and Frame, in layers that stay editable.  
+A small photo editor for the Mac, with RAW support. Adjust, Details, Color, Curves, Film, Vignette, Crop and Frame, in layers that stay editable.  
 Inspired by Google Snapseed.  
 
 <p align="center">

@@ -175,7 +175,7 @@ public struct ConfigHome: Sendable {
           background: "black",
 
           // The toolbar, in order: the first one there is ⌘1.
-          tools: ["raw", "crop", "adjust", "curves", "details", "color", "film", "vignette", "frame"],
+          tools: ["raw", "crop", "adjust", "details", "color", "curves", "film", "vignette", "frame"],
         }
 
         """
