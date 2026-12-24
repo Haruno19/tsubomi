@@ -21,7 +21,13 @@ What it is and isn't, in detail, is in [docs/plan.md](docs/plan.md).
 
 ## Install
 
-Tsubomi needs a Mac with Apple silicon and macOS 26. Download the `.dmg` from [Releases](https://github.com/Haruno19/tsubomi/releases), open it and drag Tsubomi to Applications.
+Tsubomi needs a Mac with Apple silicon and macOS 26. Install it with [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask haruno19/tap/tsubomi
+```
+
+Or download the `.dmg` from [Releases](https://github.com/Haruno19/tsubomi/releases), open it and drag Tsubomi to Applications.
 
 Releases aren't notarized by Apple, so the first time you open Tsubomi macOS says it can't verify it. Open **System Settings › Privacy & Security**, scroll down to the message about Tsubomi and click **Open Anyway**. Or, in Terminal:
 

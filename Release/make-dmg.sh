@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds Tsubomi in Release and packs it into build/release/Tsubomi-<version>.dmg:
-# the app and a link to Applications, over fallen ginkgo leaves.
+# the app and a link to Applications, over fallen ginkgo leaves. It ends with
+# the version and checksum for the Homebrew cask.
 #
 #   Release/make-dmg.sh
 #
@@ -97,6 +98,12 @@ step "Compressing"
 rm -f "$DMG"
 hdiutil convert -quiet "$OUT/work/rw.dmg" -format ULFO -o "$DMG"
 rm -rf "$OUT/stage" "$OUT/work"
+
+# Once the image is uploaded, these two lines go into Casks/tsubomi.rb in
+# Haruno19/homebrew-tap.
+step "For the Homebrew cask"
+echo "  version \"$VERSION\""
+echo "  sha256 \"$(shasum -a 256 "$DMG" | cut -d ' ' -f 1)\""
 
 step "Done"
 echo "$DMG"

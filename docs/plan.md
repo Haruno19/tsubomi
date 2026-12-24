@@ -110,7 +110,7 @@ The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any oth
 
 ## Releases
 
-`Tsubomi-<version>.dmg`, made by `Release/make-dmg.sh` with Apple's own tools and attached to a GitHub release tagged with the bare version, as for Kuri and Koyomi. Only for Apple silicon, and not notarized: the first launch takes an extra step, which the README explains.
+`Tsubomi-<version>.dmg`, made by `Release/make-dmg.sh` with Apple's own tools and attached to a GitHub release tagged with the bare version, as for Kuri and Koyomi. The cask `tsubomi` in `Haruno19/homebrew-tap` points at it by version and checksum, which the script prints. Only for Apple silicon, and not notarized: the first launch takes an extra step, which the README explains.
 
 ## Later
 
