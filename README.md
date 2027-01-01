@@ -141,7 +141,7 @@ The settings, and where they rest:
 | `color` | `balance` ±100 | |
 | `film` | `strength` 0 to 100, rests at 100 · `grainOpacity` 0 to 100 · `grainSize` and `grainTexture` 0 to 100, rest at 50 | `KP1` `KP2` `KE1` `FS1` `FS2` `FP1` `TC1` |
 | `vignette` | `vignette` ±100, darker below 0 · `vignetteSize` 0 to 100, rests at 50 | |
-| `crop` | `straighten` ±45 degrees, clockwise above 0 · `vertical` and `horizontal` ±100, for perspective | `Original` `1:1` `4:5` `3:2` `16:9` |
+| `crop` | `straighten` ±45 degrees, clockwise above 0 · `vertical` and `horizontal` ±100, for perspective | `Original` `1:1` `4:5` `4:3` `3:2` `16:9` |
 | `frame` | `width` 0 to 100, rests at 20; 100 is a quarter of the longer side | `Black` `White` |
 
 Where it's not specified, they rest at 0.

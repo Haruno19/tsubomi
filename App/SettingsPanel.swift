@@ -78,7 +78,7 @@ private struct Choices: View {
                 let isChosen = index == layer.choice
                 Text(label(index, name)).font(.system(size: 11.5, weight: isChosen ? .medium : .regular))
                     .foregroundStyle(isChosen ? (model.focus == .choice ? palette.accent : palette.ink) : palette.dim)
-                    .padding(.horizontal, layer.tool == .crop ? 6 : 8).frame(height: 25)
+                    .fixedSize().padding(.horizontal, inset).frame(height: 25)
                     .background(isChosen ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
                     .contentShape(.rect)
                     .onTapGesture { model.choose(index) }
@@ -86,8 +86,11 @@ private struct Choices: View {
                     .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
             }
         }
-        .padding(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 0))
+        .padding(EdgeInsets(top: 0, leading: layer.tool == .crop ? 10 - inset : 4, bottom: 8, trailing: 0))
     }
+
+    /// The ratios are many for one row.
+    private var inset: CGFloat { layer.tool == .crop ? 4 : 8 }
 
     /// Ratios are written the way they'd be used.
     private func label(_ index: Int, _ name: String) -> String {

@@ -141,6 +141,16 @@ struct CropTests {
         }
     }
 
+    /// As most small cameras take them: all of it is kept, lying or standing.
+    @Test func fourThreeIsAllOfAFourThreePhoto() {
+        for (aspect, isSideways) in [(4.0 / 3, false), (3.0 / 4, true)] {
+            var crop = Crop()
+            crop.fit(Crop.Ratio.fourThree.value(aspect: aspect, isSideways: isSideways), aspect: aspect)
+            #expect(abs(crop.rect.width - 1) < 1e-9 && abs(crop.rect.height - 1) < 1e-9)
+        }
+        #expect(Crop.Ratio.fourThree.sidewaysName == "3:4")
+    }
+
     @Test func theOppositeCornerStays() {
         var crop = Crop()
         crop.pull(.topLeft, to: CGPoint(x: 0.3, y: 0.2), ratio: nil, aspect: 1.5)

@@ -16,7 +16,7 @@ public struct Crop: Equatable, Sendable {
     public init() {}
 
     public enum Ratio: Int, CaseIterable, Sendable {
-        case free, original, square, fourFive, threeTwo, sixteenNine
+        case free, original, square, fourFive, fourThree, threeTwo, sixteenNine
 
         public var name: String {
             switch self {
@@ -24,12 +24,13 @@ public struct Crop: Equatable, Sendable {
             case .original: "Original"
             case .square: "1:1"
             case .fourFive: "4:5"
+            case .fourThree: "4:3"
             case .threeTwo: "3:2"
             case .sixteenNine: "16:9"
             }
         }
 
-        public var canTurn: Bool { self == .fourFive || self == .threeTwo || self == .sixteenNine }
+        public var canTurn: Bool { ![.free, .original, .square].contains(self) }
 
         /// Its name when it's the other way round.
         public var sidewaysName: String { canTurn ? name.split(separator: ":").reversed().joined(separator: ":") : name }
@@ -41,6 +42,7 @@ public struct Crop: Equatable, Sendable {
             case .original: aspect
             case .square: 1
             case .fourFive: 4 / 5
+            case .fourThree: 4 / 3
             case .threeTwo: 3 / 2
             case .sixteenNine: 16 / 9
             }
