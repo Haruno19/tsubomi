@@ -84,6 +84,7 @@ private struct Choices: View {
                     .onTapGesture { model.choose(index) }
                     .help(isChosen && layer.tool == .crop && Crop.Ratio(rawValue: index)?.canTurn == true ? "Again for the other way round" : "")
                     .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { model.choose(index) }
             }
         }
         .padding(EdgeInsets(top: 0, leading: layer.tool == .crop ? 10 - inset : 4, bottom: 8, trailing: 0))
