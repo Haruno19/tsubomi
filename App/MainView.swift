@@ -149,15 +149,42 @@ private struct NoticeView: View {
     }
 }
 
-/// The screen isn't showing the photo's true colors. Clicked, it opens the
-/// settings where that's turned off.
-private struct TintWarning: View {
+/// What there is to know: edits that aren't saved, and a screen that isn't
+/// showing the photo's true colors. They're there to be noticed, not among the
+/// buttons. By themselves, since every change asks again whether it's saved,
+/// and the strip would be made anew with it.
+private struct Notes: View {
+    let model: AppModel
+
+    var body: some View {
+        let hasUnsaved = model.hasUnsaved, tint = model.tint
+        HStack(spacing: 2) {
+            if hasUnsaved {
+                Note(symbol: "square.and.arrow.down.fill", help: "There are changes that aren't saved: save them (⌘S)") { Task { await model.save() } }
+            }
+            if tint.hasNightShift {
+                Note(symbol: "moon.fill", help: "Night Shift is on: colors look warmer than they are", action: openDisplays)
+            }
+            if tint.hasTrueTone {
+                Note(symbol: "sun.max.fill", help: "True Tone is on: colors change with the light in the room", action: openDisplays)
+            }
+            if hasUnsaved || tint.hasNightShift || tint.hasTrueTone { Spacer().frame(width: 10) }
+        }
+        .animation(Tune.hover, value: hasUnsaved)
+    }
+
+    /// Where both are turned off.
+    private func openDisplays() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension")!) }
+}
+
+private struct Note: View {
     let symbol: String
     let help: String
+    let action: () -> Void
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Button { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension")!) } label: {
+        Button(action: action) {
             Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(palette.accent)
                 .frame(width: 30, height: 24).contentShape(.rect)
         }
@@ -185,14 +212,7 @@ private struct Strip: View {
                 Text("\(percent)%").font(.system(size: 12.5)).monospacedDigit().foregroundStyle(palette.faint).padding(.leading, 6)
             }
             Spacer(minLength: 12)
-            if model.tint.hasNightShift {
-                TintWarning(symbol: "moon.fill", help: "Night Shift is on: colors look warmer than they are")
-            }
-            if model.tint.hasTrueTone {
-                TintWarning(symbol: "sun.max.fill", help: "True Tone is on: colors change with the light in the room")
-            }
-            // They're there to be noticed, not among the buttons.
-            if model.tint.hasNightShift || model.tint.hasTrueTone { Spacer().frame(width: 10) }
+            Notes(model: model)
             if model.photo != nil {
                 QuietButton(symbol: "arrow.uturn.backward", help: "Undo (⌘Z)", isEnabled: model.canUndo, action: model.undo)
                 QuietButton(symbol: "arrow.uturn.forward", help: "Redo (⇧⌘Z)", isEnabled: model.canRedo, action: model.redo)
