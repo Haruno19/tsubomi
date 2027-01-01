@@ -24,11 +24,11 @@ struct MaskPainter {
 
     /// Over a photo standing at the origin.
     ///
-    /// The strokes don't know what shape is under them, so it can be dragged
-    /// about without drawing them again.
+    /// The strokes don't know what shapes are under them, so those can be
+    /// dragged about without drawing them again.
     mutating func mask(for layer: Layer, of photo: CGSize, over extent: CGRect) -> CIImage? {
-        guard let shape = layer.mask.shape else { return strokes(of: layer, isOverAll: false, photo, extent) }
-        let under = Kernels.shared.mask(shape, over: extent)
+        guard !layer.mask.shapes.isEmpty else { return strokes(of: layer, isOverAll: false, photo, extent) }
+        let under = Kernels.shared.mask(layer.mask.shapes, over: extent)
         guard let under, !layer.mask.strokes.isEmpty, let least = strokes(of: layer, isOverAll: false, photo, extent), let most = strokes(of: layer, isOverAll: true, photo, extent) else { return under }
         return Kernels.shared.painted(under, least: least, most: most)
     }

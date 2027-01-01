@@ -77,14 +77,14 @@ Contains the photo's editing layers, in the order they're drawn, and only the se
 An example with nearly every tool:
 ```json
 {
-  "version": 2,
+  "version": 3,
   "photo": "IMG_1234.RW2",
   "layers": [
     { "tool": "raw", "values": { "exposure": 0.35, "recovery": 40 } },
     {
       "tool": "adjust",
       "values": { "shadows": 25, "temperature": -8 },
-      "shape": { "from": [0.5, 0.1], "to": [0.5, 0.6] },
+      "shapes": [{ "from": [0.5, 0], "to": [0.5, 0.4] }, { "from": [0.5, 1], "to": [0.5, 0.7] }],
       "mask": [
         {
           "points": "0.25,0.5 0.26,0.48 0.3333,0.41",
@@ -94,7 +94,7 @@ An example with nearly every tool:
     },
     { "tool": "curves", "curve": "0.0,0.05 0.5,0.56 1.0,0.97", "channels": { "red": "0.0,0.0 0.3,0.36 1.0,1.0" } },
     { "tool": "color", "tints": { "shadows": [-0.25, -0.1] }, "values": { "balance": 10 },
-      "shape": { "center": [0.4, 0.5], "radius": 0.2, "softness": 0.5, "isOutside": false } },
+      "shapes": [{ "center": [0.4, 0.5], "radius": 0.2, "softness": 0.5, "isOutside": false }] },
     { "tool": "film", "choice": "KP1", "values": { "strength": 80, "grainOpacity": 25 } },
     { "tool": "vignette", "values": { "vignette": -28 }, "center": [0.42, 0.55] },
     {
@@ -110,7 +110,7 @@ An example with nearly every tool:
 
 | | |
 |---|---|
-| `version` | The format's, for compatibility, currently `2`, which brought curves, and shapes to masks. A Tsubomi that only knows older ones says so and doesn't open it |
+| `version` | The format's, for compatibility, currently `3`, which brought masks with many shapes. `2` had at most one, in a `shape` on its own, and is still read. A Tsubomi that only knows older ones says so and doesn't open it |
 | `photo` | The photo's name in the package. Never an external path |
 | `layers` | From the first drawn to the last. `raw` comes first, `crop` after the others and `frame` last, at most one of each. The rest can be there many times, in any order |
 
@@ -125,10 +125,10 @@ Each layer has its `tool`, and whichever of these it needs:
 | `channels` | For `curves`: the same for `red`, `green` and `blue` on their own, which come before the `curve`, and for `luminance`, which comes after it and keeps the colors as they are |
 | `center` | For `vignette`: `[x, y]`. Missing for the photo's middle |
 | `crop` | For `crop`: quarter `turns` clockwise, from 0 to 3; the `rect` that's kept of the turned photo, `[x, y, width, height]`; and `isSideways`, for a ratio the other way round, 5:4 for `4:5`. Missing when nothing is turned or cut |
-| `shape` | A mask's gradient or circle, at most one. A gradient is all there up to `from` and gone past `to`. A circle has a `center`, a `radius`, and how much of it fades, its `softness`; with `isOutside` the layer is everywhere else |
-| `mask` | The brush's strokes, in order, over the `shape` if there is one. With neither, the layer applies everywhere |
+| `shapes` | A mask's gradients and circles, as many as there are: the layer applies wherever any of them is. A gradient is all there up to `from` and gone past `to`. A circle has a `center`, a `radius`, and how much of it fades, its `softness`; with `isOutside` the layer is everywhere else |
+| `mask` | The brush's strokes, in order, over the `shapes` if there are any. With neither, the layer applies everywhere |
 
-Places are parts of the photo, from 0 to 1, from its top left: `[0.5, 0.5]` is the middle at any size. A stroke's `points` are `x,y` pairs in one string, its `radius`, as a circle's, is a part of the photo's longer side, and `softness` and `strength` go from 0 to 1. With `isErasing` it takes away from the shape and the strokes before it. Masks and the vignette's center are placed on the photo before it's turned and cropped, so a new crop never shifts them.
+Places are parts of the photo, from 0 to 1, from its top left: `[0.5, 0.5]` is the middle at any size. A stroke's `points` are `x,y` pairs in one string, its `radius`, as a circle's, is a part of the photo's longer side, and `softness` and `strength` go from 0 to 1. With `isErasing` it takes away from the shapes and the strokes before it. Masks and the vignette's center are placed on the photo before it's turned and cropped, so a new crop never shifts them.
 
 The settings, and where they rest:
 

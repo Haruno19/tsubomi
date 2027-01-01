@@ -68,6 +68,9 @@ enum Tune {
     static let centerHandle: CGFloat = 22
     /// A circular mask's radius, of the photo's long side.
     static let leastCircle = 0.01
+    /// How far a drag goes before it draws a mask's shape: a click that slips
+    /// would leave one too small to see.
+    static let leastDrag: CGFloat = 6
     /// How near a crop's corner or side takes hold of it.
     static let handleReach: CGFloat = 18
 }

@@ -14,9 +14,9 @@ import AppKit
 /// the first one. That costs next to nothing: on the same drive macOS shares
 /// the copy's contents, when it's saved again too.
 public actor ProjectFile {
-    /// 2 since there are curves and masks have shapes: an older Tsubomi would
-    /// leave a shape out, and the layer would be everywhere.
-    private static let version = 2
+    /// 2 since there are curves and masks have shapes, 3 since a mask has many:
+    /// an older Tsubomi would leave them out, and the layer would be everywhere.
+    private static let version = 3
     private static let edits = "edits.json"
     public static let pathExtension = "tsubomi"
 
@@ -133,6 +133,8 @@ public actor ProjectFile {
         var center: [Double]?
         var curve: String?
         var channels: [String: String]?
+        var shapes: [Shape]?
+        /// In version 2, when there was one at most.
         var shape: Shape?
         var mask: [Touch]?
 
@@ -179,10 +181,13 @@ public actor ProjectFile {
             curve = layer.curves[.all].map { Self.text($0.points) }
             let own = layer.curves.filter { $0.key != .all }
             if !own.isEmpty { channels = Dictionary(uniqueKeysWithValues: own.map { ($0.rawValue, Self.text($1.points)) }) }
-            switch layer.mask.shape {
-            case .linear(let linear): shape = Shape(from: Self.pair(linear.from), to: Self.pair(linear.to))
-            case .circle(let circle): shape = Shape(center: Self.pair(circle.center), radius: Self.short(circle.radius), softness: circle.softness, isOutside: circle.isOutside)
-            case nil: break
+            if !layer.mask.shapes.isEmpty {
+                shapes = layer.mask.shapes.map { shape in
+                    switch shape {
+                    case .linear(let linear): Shape(from: Self.pair(linear.from), to: Self.pair(linear.to))
+                    case .circle(let circle): Shape(center: Self.pair(circle.center), radius: Self.short(circle.radius), softness: circle.softness, isOutside: circle.isOutside)
+                    }
+                }
             }
             if !layer.mask.strokes.isEmpty {
                 mask = layer.mask.strokes.map { stroke in
@@ -221,11 +226,11 @@ public actor ProjectFile {
                 guard let channel = Curve.Channel(rawValue: name), channel != .all else { throw Unknown() }
                 layer[channel] = try Self.curve(curve)
             }
-            if let shape {
+            layer.mask.shapes = try (shapes ?? [shape].compactMap(\.self)).map { shape in
                 if let from = shape.from, let to = shape.to {
-                    layer.mask.shape = try .linear(Mask.Linear(from: Self.point(from), to: Self.point(to)))
+                    return try .linear(Mask.Linear(from: Self.point(from), to: Self.point(to)))
                 } else if let center = shape.center, let radius = shape.radius {
-                    layer.mask.shape = try .circle(Mask.Circle(center: Self.point(center), radius: radius, softness: shape.softness ?? 0.5, isOutside: shape.isOutside ?? false))
+                    return try .circle(Mask.Circle(center: Self.point(center), radius: radius, softness: shape.softness ?? 0.5, isOutside: shape.isOutside ?? false))
                 } else {
                     throw Unknown()
                 }

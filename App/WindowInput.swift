@@ -81,7 +81,7 @@ final class WindowInput {
         case .downArrow: model.moveFocus(1)
         case .leftArrow: model.nudge(-1, isBig: isShifted)
         case .rightArrow: model.nudge(1, isBig: isShifted)
-        case .delete, .deleteForward, .backspace: if let selected = model.selected { model.delete(selected) }
+        case .delete, .deleteForward, .backspace: model.delete()
         default:
             switch character {
             case " ": model.look(isShifted ? .original : .sameCrop)

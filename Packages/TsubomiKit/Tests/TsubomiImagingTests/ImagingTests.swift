@@ -233,7 +233,8 @@ struct ImagingTests {
         let stroke = Stroke(points: [CGPoint(x: 0.2, y: 0.6), CGPoint(x: 0.8, y: 0.6)], radius: 0.1, softness: 0.5, strength: 1, isErasing: false)
         var requests: [Darkroom.Request] = []
         for layer in layers {
-            for mask in [Mask(), Mask(linear), Mask(circle), Mask(strokes: [stroke]), Mask(linear, strokes: [stroke]), Mask(circle, strokes: [stroke])] {
+            for mask in [Mask(), Mask(linear), Mask(circle), Mask(strokes: [stroke]), Mask(linear, strokes: [stroke]), Mask(circle, strokes: [stroke]),
+                         Mask(linear, linear.flipped), Mask(linear, circle, strokes: [stroke])] {
                 for shows in mask.isEmpty ? [false] : [false, true] {
                     var layer = layer
                     layer.mask = mask
@@ -289,6 +290,23 @@ struct ImagingTests {
         for (there, wanted) in zip(try amounts(Mask(shape.flipped), places), [0, 0, 0.5, 0.5, 1, 1]) { #expect(abs(there - wanted) < 0.02) }
     }
 
+    /// Down from the top and up from the bottom, with a circle between them:
+    /// it's all of them, and none takes another's place.
+    @Test func shapesAddUp() throws {
+        func linear(_ from: Double, _ to: Double) -> Mask.Shape { .linear(Mask.Linear(from: CGPoint(x: 0.5, y: from), to: CGPoint(x: 0.5, y: to))) }
+        let top = linear(0.1, 0.4), bottom = linear(0.9, 0.6), circle = Mask.Shape.circle(Mask.Circle(center: CGPoint(x: 0.5, y: 0.5), radius: 0.05, softness: 0))
+        let places = [(0.5, 0.05), (0.5, 0.25), (0.1, 0.5), (0.5, 0.5), (0.5, 0.75), (0.5, 0.95)]
+        for (there, wanted) in zip(try amounts(Mask(top, bottom), places), [1, 0.5, 0, 0, 0.5, 1]) { #expect(abs(there - wanted) < 0.02) }
+        for (there, wanted) in zip(try amounts(Mask(top, circle, bottom), places), [1, 0.5, 0, 1, 0.5, 1]) { #expect(abs(there - wanted) < 0.02) }
+        // Half and half are more than half, in whichever order, and never more than all.
+        for mask in [Mask(linear(0.25, 0.75), linear(0.75, 0.25)), Mask(linear(0.75, 0.25), linear(0.25, 0.75))] {
+            for (there, wanted) in zip(try amounts(mask, [(0.5, 0.1), (0.5, 0.5), (0.5, 0.9)]), [1, 0.75, 1]) { #expect(abs(there - wanted) < 0.02) }
+        }
+        // The brush erases from them all.
+        let erased = Mask(top, bottom, strokes: [Stroke(points: [CGPoint(x: 0.5, y: 0.05), CGPoint(x: 0.5, y: 0.95)], radius: 0.05, softness: 0.2, strength: 1, isErasing: true)])
+        for (there, wanted) in zip(try amounts(erased, [(0.5, 0.05), (0.5, 0.95), (0.1, 0.05), (0.1, 0.95)]), [0.0, 0, 1, 1]) { #expect(abs(there - wanted) < 0.02) }
+    }
+
     /// The brush adds to a shape and erases from it, whichever was first.
     @Test func aBrushGoesOverAShape() throws {
         func dab(_ x: Double, _ strength: Double, isErasing: Bool) -> Stroke { Stroke(points: [CGPoint(x: x, y: 0.5)], radius: 0.05, softness: 0.2, strength: strength, isErasing: isErasing) }
@@ -305,7 +323,7 @@ struct ImagingTests {
     @Test func aShapeIsTheSameCloseUp() async throws {
         let photo = try photo("large.png", 3600, 2400)
         var layer = Layer(.adjust, [.brightness: 80])
-        layer.mask.shape = .circle(Mask.Circle(center: CGPoint(x: 0.3, y: 0.3), radius: 0.15))
+        layer.mask.shapes = [.circle(Mask.Circle(center: CGPoint(x: 0.3, y: 0.3), radius: 0.15))]
         var request = Darkroom.Request(Edits([layer]))
         request.closeUp = .init(region: CGRect(x: 0.2, y: 0.2, width: 0.2, height: 0.2), scale: 1)
         let print = try await Darkroom().print(photo, request), close = try #require(print.closeUp), part = Pixels(close.image), whole = Pixels(print.image)

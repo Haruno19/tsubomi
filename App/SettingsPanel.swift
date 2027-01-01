@@ -165,8 +165,16 @@ private struct MaskSettings: View {
                 }
             }
             .padding(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 0))
-            if hand == .brush || layer.shape == hand {
-                HStack(spacing: 2) { ways }.padding(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 0))
+            if hand == .brush || layer.shapes.contains(hand) {
+                HStack(spacing: 2) {
+                    ways
+                    Spacer()
+                    if hand != .brush {
+                        Button("Delete", action: model.delete)
+                            .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(palette.dim).padding(.trailing, 10).help("Only this one (⌫)")
+                    }
+                }
+                .padding(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 0))
             }
             ForEach(model.items, id: \.self) { item in
                 if case .dial(let dial) = item { DialRow(model: model, dial: dial) }
@@ -186,18 +194,20 @@ private struct MaskSettings: View {
         case .linear:
             choice("Flip", isChosen: false, help: "Fade it the other way (X)", action: model.flipMask)
         case .circle:
-            let isOutside = if case .circle(let circle) = model.layer?.mask.shape { circle.isOutside } else { false }
+            let isOutside = model.circle?.isOutside == true
             choice("Inside", isChosen: !isOutside, help: "Inside or outside (X)") { if isOutside { model.flipMask() } }
             choice("Outside", isChosen: isOutside, help: "Inside or outside (X)") { if !isOutside { model.flipMask() } }
         }
     }
 
     private var hint: String? {
-        let place = layer.shape == nil ? "" : " It takes the place of the \(layer.shape == .linear ? "linear one" : "circle")."
+        // Once there are two it's known.
+        if layer.shapes == [hand] { return "Drag from anywhere else to add another." }
+        if layer.shapes.contains(hand) { return nil }
         return switch hand {
         case .brush: layer.hasMask ? nil : "Brush over the photo where \(layer.tool.name) should apply."
-        case .linear: layer.shape == .linear ? nil : "Drag over the photo from where \(layer.tool.name) should apply to where it shouldn't." + place
-        case .circle: layer.shape == .circle ? nil : "Drag over the photo from the middle of where \(layer.tool.name) should apply." + place
+        case .linear: "Drag over the photo from where \(layer.tool.name) should apply to where it shouldn't."
+        case .circle: "Drag over the photo from the middle of where \(layer.tool.name) should apply."
         }
     }
 

@@ -256,65 +256,50 @@ private struct CenterHandle: View {
     }
 }
 
-/// A mask's gradient or circle. Dragged, it moves; by its ends or its edge it's
-/// pulled; and from anywhere else a new one is drawn. The photo is whole while
-/// it's there, so its places are the mask's.
+/// A mask's gradients, or its circles. Each moves by its middle and is pulled
+/// by its ends or its edge; from anywhere else another is drawn, inside one
+/// that's there too. The photo is whole while they're shown, so its places are
+/// the mask's.
 private struct ShapeFrame: View {
     let model: AppModel
     let hand: AppModel.Hand
     @State private var hold: Hold?
-    @State private var hovered: Part?
+    @State private var hovered: Handle?
 
     private enum Part { case from, to, edge, all }
+    private struct Handle: Equatable { var shape: Int, part: Part }
 
     private struct Hold {
         /// `nil` for a new one.
         var part: Part?
+        /// A new one has no place among the others until it's drawn.
+        var index: Int?
         var start: Mask.Shape?
     }
 
-    /// Only if it's of the kind that's being made.
-    private var shape: Mask.Shape? { model.outline.open?.shape == hand ? model.layer?.mask.shape : nil }
+    /// Only those of the kind that's being made, and where they are among all.
+    private var shapes: [(index: Int, shape: Mask.Shape)] {
+        (model.layer?.mask.shapes ?? []).enumerated().filter { AppModel.Hand($0.element) == hand }.map { ($0.offset, $0.element) }
+    }
 
     var body: some View {
         GeometryReader { space in
-            let size = space.size
+            let size = space.size, shapes = shapes, chosen = model.shape
             ZStack {
                 Canvas { canvas, size in
-                    // Whole where all of the layer is, broken where there's none.
-                    func draw(_ line: Path, isWhole: Bool) {
-                        let dash: [CGFloat] = isWhole ? [] : [5, 4]
-                        canvas.stroke(line, with: .color(.black.opacity(0.45)), style: StrokeStyle(lineWidth: 3, dash: dash))
-                        canvas.stroke(line, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 1, dash: dash))
-                    }
-                    switch shape {
-                    case .linear(let linear):
-                        let from = point(linear.from, in: size), to = point(linear.to, in: size), length = max(hypot(to.x - from.x, to.y - from.y), 1), far = size.width + size.height
-                        let across = CGSize(width: -(to.y - from.y) / length * far, height: (to.x - from.x) / length * far)
-                        for (at, isWhole) in [(from, true), (to, false)] {
-                            draw(Path { $0.move(to: CGPoint(x: at.x - across.width, y: at.y - across.height)); $0.addLine(to: CGPoint(x: at.x + across.width, y: at.y + across.height)) }, isWhole: isWhole)
-                        }
-                    case .circle(let circle):
-                        let center = point(circle.center, in: size), radius = circle.radius * max(size.width, size.height), inner = radius * (1 - circle.softness)
-                        for (radius, isWhole) in [(radius, circle.isOutside), (inner, !circle.isOutside)] where radius > 0 {
-                            draw(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)), isWhole: isWhole)
-                        }
-                    case nil: break
-                    }
+                    for (index, shape) in shapes { draw(shape, isChosen: index == chosen, on: canvas, size) }
                 }
-                switch shape {
-                case .linear(let linear):
-                    Dot(isHeld: hold?.part == .from, isHovered: hovered == .from).position(point(linear.from, in: size))
-                    Dot(isHeld: hold?.part == .to, isHovered: hovered == .to).position(point(linear.to, in: size))
-                case .circle(let circle):
-                    Dot(isHeld: hold?.part == .all, isHovered: hovered == .all).position(point(circle.center, in: size))
-                case nil: EmptyView()
+                ForEach(shapes, id: \.index) { index, shape in
+                    ForEach(handles(of: shape), id: \.part) { part, place in
+                        let handle = Handle(shape: index, part: part)
+                        Dot(isHeld: hold?.part == part && hold?.index == index, isHovered: hovered == handle).opacity(index == chosen ? 1 : Self.faint).position(point(place, in: size))
+                    }
                 }
             }
             // Past the photo's sides too: an end may be right on one.
             .contentShape(Rectangle().inset(by: -Tune.handleReach))
             .onContinuousHover { phase in
-                if case .active(let at) = phase { hovered = part(at: at, in: size) } else { hovered = nil }
+                if case .active(let at) = phase { hovered = handle(at: at, in: size) } else { hovered = nil }
             }
             .pointerStyle(hold?.part != nil ? .grabActive : hold == nil && hovered != nil ? .grabIdle : .rectSelection)
             .gesture(DragGesture(minimumDistance: 0).onChanged { drag in pull(drag, in: size) }.onEnded { _ in hold = nil })
@@ -323,61 +308,94 @@ private struct ShapeFrame: View {
         .accessibilityLabel(hand == .linear ? "Linear mask" : "Circular mask")
     }
 
-    private func point(_ place: CGPoint, in size: CGSize) -> CGPoint { CGPoint(x: place.x * size.width, y: place.y * size.height) }
+    /// Of those that aren't being set.
+    private static let faint = 0.5
 
-    private func part(at pointer: CGPoint, in size: CGSize) -> Part? {
-        func distance(_ place: CGPoint) -> CGFloat { hypot(pointer.x - place.x * size.width, pointer.y - place.y * size.height) }
+    private func draw(_ shape: Mask.Shape, isChosen: Bool, on canvas: GraphicsContext, _ size: CGSize) {
+        var canvas = canvas
+        canvas.opacity = isChosen ? 1 : Self.faint
+        // Whole where all of the layer is, broken where there's none.
+        func draw(_ line: Path, isWhole: Bool) {
+            let dash: [CGFloat] = isWhole ? [] : [5, 4]
+            canvas.stroke(line, with: .color(.black.opacity(0.45)), style: StrokeStyle(lineWidth: 3, dash: dash))
+            canvas.stroke(line, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 1, dash: dash))
+        }
         switch shape {
         case .linear(let linear):
-            let from = distance(linear.from), to = distance(linear.to)
-            if min(from, to) <= Tune.handleReach { return from < to ? .from : .to }
-            let start = point(linear.from, in: size), end = point(linear.to, in: size), way = CGSize(width: end.x - start.x, height: end.y - start.y)
-            let along = ((pointer.x - start.x) * way.width + (pointer.y - start.y) * way.height) / max(way.width * way.width + way.height * way.height, 1)
-            return (0...1).contains(along) ? .all : nil
+            let from = point(linear.from, in: size), to = point(linear.to, in: size), length = max(hypot(to.x - from.x, to.y - from.y), 1), far = size.width + size.height
+            let across = CGSize(width: -(to.y - from.y) / length * far, height: (to.x - from.x) / length * far)
+            for (at, isWhole) in [(from, true), (to, false)] {
+                draw(Path { $0.move(to: CGPoint(x: at.x - across.width, y: at.y - across.height)); $0.addLine(to: CGPoint(x: at.x + across.width, y: at.y + across.height)) }, isWhole: isWhole)
+            }
         case .circle(let circle):
-            let radius = circle.radius * max(size.width, size.height), away = distance(circle.center)
-            // However small it is, its middle still moves it.
-            if away <= min(Tune.handleReach, radius / 2) { return .all }
-            return abs(away - radius) <= Tune.handleReach ? .edge : away < radius ? .all : nil
-        case nil: return nil
+            let center = point(circle.center, in: size), radius = circle.radius * max(size.width, size.height), inner = radius * (1 - circle.softness)
+            for (radius, isWhole) in [(radius, circle.isOutside), (inner, !circle.isOutside)] where radius > 0 {
+                draw(Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)), isWhole: isWhole)
+            }
         }
+    }
+
+    private func point(_ place: CGPoint, in size: CGSize) -> CGPoint { CGPoint(x: place.x * size.width, y: place.y * size.height) }
+
+    /// The dots. A circle's edge is taken hold of too, all along.
+    private func handles(of shape: Mask.Shape) -> [(part: Part, place: CGPoint)] {
+        switch shape {
+        case .linear(let linear): [(.from, linear.from), (.all, CGPoint(x: (linear.from.x + linear.to.x) / 2, y: (linear.from.y + linear.to.y) / 2)), (.to, linear.to)]
+        case .circle(let circle): [(.all, circle.center)]
+        }
+    }
+
+    /// The nearest, so that however small a shape is, or near another, all of
+    /// it can be reached.
+    private func handle(at pointer: CGPoint, in size: CGSize) -> Handle? {
+        var nearest: (handle: Handle, away: CGFloat)?
+        for (index, shape) in shapes {
+            var near = handles(of: shape).map { part, place in (part: part, away: hypot(pointer.x - place.x * size.width, pointer.y - place.y * size.height)) }
+            if case .circle(let circle) = shape { near.append((.edge, abs(near[0].away - circle.radius * max(size.width, size.height)))) }
+            for (part, away) in near where away <= Tune.handleReach && away < nearest?.away ?? .infinity { nearest = (Handle(shape: index, part: part), away) }
+        }
+        return nearest?.handle
     }
 
     private func pull(_ drag: DragGesture.Value, in size: CGSize) {
         if hold == nil {
             model.note()
-            hold = Hold(part: part(at: drag.startLocation, in: size), start: shape)
+            let handle = handle(at: drag.startLocation, in: size)
+            if let handle { model.take(shape: handle.shape) }
+            hold = Hold(part: handle?.part, index: handle?.shape, start: handle.flatMap { handle in shapes.first { $0.index == handle.shape }?.shape })
         }
         guard let hold, drag.translation != .zero else { return }
+        if hold.index == nil, hypot(drag.translation.width, drag.translation.height) < Tune.leastDrag { return }
         let long = max(size.width, size.height)
         func place(_ at: CGPoint) -> CGPoint { CGPoint(x: min(max(at.x / size.width, 0), 1), y: min(max(at.y / size.height, 0), 1)) }
         /// From where it started, so nothing jumps, and never off the photo.
         func moved(_ start: CGPoint) -> CGPoint { place(CGPoint(x: start.x * size.width + drag.translation.width, y: start.y * size.height + drag.translation.height)) }
+        func show(_ shape: Mask.Shape) { if let index = hold.index { model.put(shape, at: index) } else { self.hold?.index = model.add(shape) } }
         switch (hand, hold.part, hold.start) {
         case (.linear, .from, .linear(var linear)):
             linear.from = caught(moved(linear.from), beside: linear.to, in: size)
-            model.shapeMask(.linear(linear))
+            show(.linear(linear))
         case (.linear, .to, .linear(var linear)):
             linear.to = caught(moved(linear.to), beside: linear.from, in: size)
-            model.shapeMask(.linear(linear))
+            show(.linear(linear))
         case (.linear, .all, .linear(let linear)):
             // Both by as much as both can, or it would turn at the photo's edge.
             let x = min(max(drag.translation.width / size.width, -min(linear.from.x, linear.to.x)), 1 - max(linear.from.x, linear.to.x))
             let y = min(max(drag.translation.height / size.height, -min(linear.from.y, linear.to.y)), 1 - max(linear.from.y, linear.to.y))
-            model.shapeMask(.linear(Mask.Linear(from: CGPoint(x: linear.from.x + x, y: linear.from.y + y), to: CGPoint(x: linear.to.x + x, y: linear.to.y + y))))
+            show(.linear(Mask.Linear(from: CGPoint(x: linear.from.x + x, y: linear.from.y + y), to: CGPoint(x: linear.to.x + x, y: linear.to.y + y))))
         case (.linear, _, _):
             let from = place(drag.startLocation)
-            model.shapeMask(.linear(Mask.Linear(from: from, to: caught(place(drag.location), beside: from, in: size))))
+            show(.linear(Mask.Linear(from: from, to: caught(place(drag.location), beside: from, in: size))))
         case (.circle, .all, .circle(var circle)):
             circle.center = moved(circle.center)
-            model.shapeMask(.circle(circle))
+            show(.circle(circle))
         case (.circle, .edge, .circle(var circle)):
             let center = point(circle.center, in: size)
             func away(_ at: CGPoint) -> CGFloat { hypot(at.x - center.x, at.y - center.y) }
             circle.radius = min(max(circle.radius + (away(drag.location) - away(drag.startLocation)) / long, Tune.leastCircle), 1)
-            model.shapeMask(.circle(circle))
+            show(.circle(circle))
         case (.circle, _, _):
-            model.shapeMask(.circle(Mask.Circle(center: place(drag.startLocation), radius: min(max(hypot(drag.translation.width, drag.translation.height) / long, Tune.leastCircle), 1))))
+            show(.circle(Mask.Circle(center: place(drag.startLocation), radius: min(max(hypot(drag.translation.width, drag.translation.height) / long, Tune.leastCircle), 1))))
         case (.brush, _, _): break
         }
     }
@@ -387,7 +405,9 @@ private struct ShapeFrame: View {
         let x = abs(place.x - other.x) * size.width, y = abs(place.y - other.y) * size.height, near = Tune.zeroHold / 2
         var place = place
         if x <= near, y > near { place.x = other.x } else if y <= near, x > near { place.y = other.y } else { return place }
-        if case .linear(let now) = shape, now.from.x != now.to.x, now.from.y != now.to.y { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        if let index = hold?.index, case .linear(let now) = shapes.first(where: { $0.index == index })?.shape, now.from.x != now.to.x, now.from.y != now.to.y {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
         return place
     }
 }

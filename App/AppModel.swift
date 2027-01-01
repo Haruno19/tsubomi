@@ -47,9 +47,17 @@ extension UTType {
     /// Which of a layer's curves is on the graph.
     private(set) var channel = Curve.Channel.all
 
-    enum Hand: CaseIterable { case brush, linear, circle }
+    enum Hand: CaseIterable {
+        case brush, linear, circle
+
+        init(_ shape: Mask.Shape) { self = switch shape { case .linear: .linear; case .circle: .circle } }
+    }
+
     var isMasking: Bool { hand != nil }
     var isPainting: Bool { hand == .brush }
+    var isShaping: Bool { isMasking && !isPainting }
+    /// The last of the mask's shapes to be taken hold of: see `shape`.
+    private var taken: Int?
 
     private(set) var config = Config()
     var showsLayers = true
@@ -112,7 +120,7 @@ extension UTType {
     /// panels, the toolbar and the whole menu bar would be made anew each time.
     struct Outline: Equatable {
         struct Open: Equatable {
-            var id: Layer.ID, tool: Tool, choice: Int, isSideways: Bool, hasMask: Bool, shape: Hand?
+            var id: Layer.ID, tool: Tool, choice: Int, isSideways: Bool, hasMask: Bool, shapes: [Hand]
         }
         var open: Open?
         var hasLayers = false
@@ -120,8 +128,7 @@ extension UTType {
 
     private func outlined() {
         let open = layer.map { layer in
-            let shape: Hand? = switch layer.mask.shape { case .linear: .linear; case .circle: .circle; case nil: nil }
-            return Outline.Open(id: layer.id, tool: layer.tool, choice: layer.choice, isSideways: layer.crop.isSideways, hasMask: !layer.mask.isEmpty, shape: shape)
+            Outline.Open(id: layer.id, tool: layer.tool, choice: layer.choice, isSideways: layer.crop.isSideways, hasMask: !layer.mask.isEmpty, shapes: layer.mask.shapes.map(Hand.init))
         }
         let now = Outline(open: open, hasLayers: !edits.layers.isEmpty)
         if now != outline { outline = now }
@@ -423,7 +430,7 @@ extension UTType {
     }
 
     private func select(_ id: Layer.ID) {
-        (selected, channel) = (id, .all)
+        (selected, channel, taken) = (id, .all, nil)
         focus = items.first
         loupe.makeRoom(layer?.tool == .crop)
     }
@@ -433,6 +440,12 @@ extension UTType {
         if let layer, layer.isUntouched { edits.remove(layer.id) }
         (selected, focus, hand) = (nil, nil, nil)
         loupe.makeRoom(false)
+    }
+
+    /// What's chosen: a mask's shape while there's one being made, and never
+    /// the layer then, or one press too many would take it all.
+    func delete() {
+        if isShaping { deleteShape() } else if let selected { delete(selected) }
     }
 
     func delete(_ id: Layer.ID) {
@@ -497,7 +510,7 @@ extension UTType {
             guard var circle else { return }
             // Never nothing, or there would be nothing to take hold of.
             if dial == .maskSize { circle.radius = max(dial.settled(value) / 100, Tune.leastCircle) } else { circle.softness = dial.settled(value) / 100 }
-            change { $0.mask.shape = .circle(circle) }
+            if let shape { put(.circle(circle), at: shape) }
         case .linear: break
         case nil: change { $0.set(dial, to: value, rest: rest(of: dial)) }
         }
@@ -602,7 +615,7 @@ extension UTType {
         switch hand {
         case .brush: [.dial(.maskSize), .dial(.maskSoftness), .dial(.maskStrength)]
         case .linear: []
-        case .circle: outline.open?.shape == .circle ? [.dial(.maskSize), .dial(.maskSoftness)] : []
+        case .circle: outline.open?.shapes.contains(.circle) == true ? [.dial(.maskSize), .dial(.maskSoftness)] : []
         case nil: layer?.items(of: channel) ?? []
         }
     }
@@ -610,7 +623,16 @@ extension UTType {
     /// In points, on screen.
     var brushRadius: CGFloat { Tune.leastBrush + brush.amount(.maskSize) * Tune.brushReach }
 
-    private var circle: Mask.Circle? { if case .circle(let circle) = layer?.mask.shape { circle } else { nil } }
+    /// Which of the mask's shapes is being set, of those the hand makes: the
+    /// one last taken hold of, or the last there is.
+    var shape: Int? {
+        guard !isPainting, let shapes = layer?.mask.shapes else { return nil }
+        func isMade(_ shape: Mask.Shape) -> Bool { hand == nil || Hand(shape) == hand }
+        if let taken, shapes.indices.contains(taken), isMade(shapes[taken]) { return taken }
+        return shapes.lastIndex(where: isMade)
+    }
+
+    var circle: Mask.Circle? { if let shape, case .circle(let circle) = layer?.mask.shapes[shape] { circle } else { nil } }
 
     /// Asked again with the same one, it's done.
     func mask(with new: Hand) {
@@ -623,21 +645,38 @@ extension UTType {
     }
 
     /// Goes on with what's there.
-    func toggleMask() { mask(with: hand ?? outline.open?.shape ?? .brush) }
+    func toggleMask() { mask(with: hand ?? outline.open?.shapes.last ?? .brush) }
 
     /// Paints or erases; a shape goes the other way round.
     func flipMask() {
-        guard let hand else { return }
-        if hand == .brush { return isErasing.toggle() }
-        guard outline.open?.shape == hand else { return }
+        if isPainting { return isErasing.toggle() }
+        guard isMasking, let shape else { return }
         note()
-        change { $0.mask.shape = $0.mask.shape?.flipped }
+        change { $0.mask.shapes[shape] = $0.mask.shapes[shape].flipped }
     }
 
-    func shapeMask(_ shape: Mask.Shape) {
-        change { $0.mask.shape = shape }
+    func take(shape: Int) { taken = shape }
+
+    /// With the others there are; where it is among them.
+    func add(_ shape: Mask.Shape) -> Int {
+        change { $0.mask.shapes.append(shape) }
+        let index = (layer?.mask.shapes.count ?? 1) - 1
+        taken = index
         // A new one has something to set.
         if focus == nil { focus = items.first }
+        return index
+    }
+
+    func put(_ shape: Mask.Shape, at index: Int) {
+        change { if $0.mask.shapes.indices.contains(index) { $0.mask.shapes[index] = shape } }
+    }
+
+    private func deleteShape() {
+        guard let shape else { return }
+        note()
+        change { $0.mask.shapes.remove(at: shape) }
+        taken = nil
+        if let focus, !items.contains(focus) { self.focus = items.first }
     }
 
     /// `side` is the photo's long one as it's shown, in points.

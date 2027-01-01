@@ -23,15 +23,15 @@ public struct Stroke: Equatable, Sendable {
 
 /// Where a layer applies; everywhere when empty.
 public struct Mask: Equatable, Sendable {
-    /// The brush adds to it and erases from it. There's only one: for another
-    /// there's another layer.
-    public var shape: Shape?
+    /// Wherever any of them is. The brush adds to them all and erases from them
+    /// all, so what was erased stays so when one is moved, or another is made.
+    public var shapes: [Shape]
     /// In the order they were made.
     public var strokes: [Stroke]
 
-    public init(_ shape: Shape? = nil, strokes: [Stroke] = []) { (self.shape, self.strokes) = (shape, strokes) }
+    public init(_ shapes: Shape..., strokes: [Stroke] = []) { (self.shapes, self.strokes) = (shapes, strokes) }
 
-    public var isEmpty: Bool { shape == nil && strokes.isEmpty }
+    public var isEmpty: Bool { shapes.isEmpty && strokes.isEmpty }
 
     public enum Shape: Equatable, Sendable {
         case linear(Linear)

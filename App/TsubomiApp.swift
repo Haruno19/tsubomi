@@ -103,6 +103,8 @@ private struct Menus: Commands {
             }
             .disabled(!hasPhoto || model.outline.open?.tool.isLayer != true)
             Button(model.hand != .brush ? "Flip Mask" : model.isErasing ? "Paint with Brush" : "Erase with Brush", action: model.flipMask).keyboardShortcut("x", modifiers: []).disabled(!hasPhoto || !model.isMasking)
+            Button(model.isShaping ? "Delete Shape" : "Delete Layer", action: model.delete).keyboardShortcut(.delete, modifiers: []).disabled(!hasPhoto || model.outline.open == nil)
+            Divider()
             Button("Turn Clockwise") { model.turn(clockwise: true) }.keyboardShortcut("r", modifiers: []).disabled(!hasPhoto || model.outline.open?.tool != .crop)
             Button("Turn Counterclockwise") { model.turn(clockwise: false) }.keyboardShortcut("r", modifiers: .shift).disabled(!hasPhoto || model.outline.open?.tool != .crop)
         }
