@@ -41,6 +41,8 @@ private struct WindowTouch: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             window?.isDocumentEdited = hasUnsaved
+            // Or nobody says where the fingers are: see `WindowInput`.
+            window?.contentView?.allowedTouchTypes.insert(.indirect)
             let button = window?.standardWindowButton(.closeButton)
             button?.target = NSApp
             button?.action = #selector(NSApplication.terminate)

@@ -23,6 +23,16 @@ enum Tune {
     static let settingLine: CGFloat = settingsWidth - 2 * (8 + 10)
     static let filmRow: CGFloat = 26
     static let layerHeight: CGFloat = 44
+    static let layersInset: CGFloat = 8
+    /// How far a layer is pushed aside before letting go does something, and
+    /// how far two fingers go before it's known which way they're going.
+    static let pushReach: CGFloat = 64
+    static let leastPush: CGFloat = 3
+    /// How far three fingers go to choose another setting, in points on the
+    /// trackpad: about a centimeter. And how long after them a scroll is still
+    /// taken for the last two being lifted.
+    static let flickReach = 28.0
+    static let flickPause: TimeInterval = 0.15
     /// Of the dots a hidden layer's mark is made of: from one to the next, and
     /// how much of that each fills. Any finer, and on a screen that isn't
     /// Retina they run together.

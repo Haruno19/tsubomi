@@ -479,6 +479,24 @@ extension UTType {
         if id == selected, layer?.isHidden == true, layer?.tool == .crop { close() } else { draw() }
     }
 
+    /// A layer that two fingers push sideways, and how far: right is more.
+    struct Push: Equatable {
+        var layer: Layer.ID, by: CGFloat
+        /// Let go now, something comes of it.
+        var isFar: Bool { abs(by) >= Tune.pushReach }
+    }
+
+    private(set) var pushed: Push?
+
+    /// With a tap from the trackpad when it's far enough, and when it no longer is.
+    func push(_ layer: Layer.ID, by travel: CGFloat) {
+        let new = Push(layer: layer, by: travel)
+        if new.isFar != (pushed?.isFar ?? false) { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        pushed = new
+    }
+
+    func stopPushing() { withAnimation(Tune.open) { pushed = nil } }
+
     /// By places in the list; `false` when it can't go there.
     func move(_ id: Layer.ID, by steps: Int) -> Bool {
         guard edits.canMove(id, by: steps) else { return false }

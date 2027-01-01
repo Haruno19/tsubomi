@@ -48,6 +48,7 @@ The five Snapseed has: RGB, for the three colors together; red, green and blue, 
 - Clicking a tool adds a layer; clicking a layer opens it again. There's no Apply: a change is there as soon as it's made, and undone with ⌘Z. A layer left with nothing changed goes away.
 - Raw comes first, Crop after the layers and Frame last, so a new crop never shifts anything else. The layers in between can be dragged into another order.
 - A right click on a layer deletes it, duplicates it or hides it. A copy goes right over its layer, and opens. Raw, Crop and Frame can't be duplicated, since there's one of each.
+- Two fingers sideways over a layer push it aside. Left and let go, it's deleted; right, it opens a menu to duplicate it or hide it. What's behind it lights up, with a tap from the trackpad, once it's far enough; let go before, it goes back.
 - A hidden layer is kept, in the project too, and left out of the photo. Its name is darker in the list and its kanji or icon dotted, without a word or a symbol for it. Changing a hidden layer shows it again, since a change is there as soon as it's made; its mask and its crop show while they're being worked on.
 - A mask says where a layer applies: painted with a brush, fading from one side to the other (linear), or a circle.
 - A mask has as many gradients and circles as are drawn, of both kinds, and the layer applies wherever any of them is. Where two fades cross there's more than either, without a crease. The brush adds to them all and erases from them all, so what was erased stays so when a shape is moved or another is drawn.
@@ -69,6 +70,7 @@ The five Snapseed has: RGB, for the three colors together; red, green and blue, 
 ### Settings on their lines
 
 - A setting drags by its whole row, and a double click puts it back. Two fingers over the panel move the one that's chosen: up or right for more.
+- Three fingers over the panel choose another: up for the one after, down for the one before, one at a time. If macOS has three fingers open Mission Control, it takes them first: in System Settings that can be four.
 - It catches, with a tap from the trackpad, at zero or wherever it rests, and more lightly at the marks on its line: quarters, whole stops of exposure, and 3200, 4000, 5500, 6500 and 7500 K. A little more push lets it go, and every value can still be reached.
 
 ### Zooming

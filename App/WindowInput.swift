@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import TsubomiCore
 
-/// The window's keys, pinches and scrolling. Seen before any view gets them,
+/// The window's keys, pinches, swipes and scrolling. Seen before any view gets them,
 /// so they work wherever the last click went.
 ///
 /// The menus show the same keys, but SwiftUI brings a menu up to date in its
@@ -12,10 +12,16 @@ final class WindowInput {
     private var loupe: Loupe { model.loupe }
     /// What two fingers are moving, and how far along its line it's been pushed.
     private var swipe: (dial: Dial, isAcross: Bool, place: Double)?
+    /// The layer two fingers came down on, and where they've gone since.
+    /// Whether that's across isn't known at once.
+    private var push: (layer: Layer.ID, travel: CGSize, isAcross: Bool?)?
+    private var flick = Flick(reach: Tune.flickReach)
+    /// When three fingers were last on the trackpad, or what was left of them.
+    private var flicked: TimeInterval = 0
 
     init(model: AppModel) {
         self.model = model
-        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged, .magnify, .smartMagnify, .scrollWheel]) { event in
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged, .magnify, .smartMagnify, .scrollWheel, .gesture]) { event in
             guard let window = event.window, window.identifier?.rawValue == AppModel.windowID, window.attachedSheet == nil else { return event }
             switch event.type {
             case .flagsChanged:
@@ -26,6 +32,9 @@ final class WindowInput {
                 return event
             case .keyDown:
                 return self.press(event) ? nil : event
+            case .gesture:
+                self.touch(event, in: window)
+                return event
             default:
                 return self.zoom(event, in: window) ? nil : event
             }
@@ -108,7 +117,7 @@ final class WindowInput {
     /// they do, since a setting that coasts can't be aimed. A curve's point
     /// goes both ways.
     private func slide(_ event: NSEvent) {
-        guard event.momentumPhase.isEmpty, let focus = model.focus else { return }
+        guard event.momentumPhase.isEmpty, event.timestamp - flicked > Tune.flickPause, let focus = model.focus else { return }
         let way: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
         let across = event.scrollingDeltaX * way, up = -event.scrollingDeltaY * way
         switch focus {
@@ -142,18 +151,100 @@ final class WindowInput {
         if event.phase == .ended || event.phase == .cancelled { swipe = nil }
     }
 
+    /// Three fingers over the settings choose another: up for the one after, as
+    /// if the list were pushed along. Nothing says so but the touches. Where
+    /// macOS uses three fingers for Mission Control, it takes them first.
+    private func touch(_ event: NSEvent, in window: NSWindow) {
+        let fingers = event.touches(matching: .touching, in: nil).map { touch in
+            ((touch.identity as AnyObject).hash as Int, CGPoint(x: touch.normalizedPosition.x * touch.deviceSize.width, y: touch.normalizedPosition.y * touch.deviceSize.height))
+        }
+        let step = flick.step(Dictionary(fingers) { first, _ in first })
+        if flick.isHeld { flicked = event.timestamp }
+        guard step != 0, model.outline.open != nil, let point = place(window.mouseLocationOutsideOfEventStream, in: window), model.settingsFrame.contains(point) else { return }
+        let old = model.focus
+        model.moveFocus(step)
+        if model.focus != old { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+    }
+
+    /// From the window's top left, as the views have it.
+    private func place(_ point: CGPoint, in window: NSWindow) -> CGPoint? {
+        window.contentView.map { CGPoint(x: point.x, y: $0.bounds.height - point.y) }
+    }
+
+    // MARK: Layers
+
+    /// The one at a point of the window, the last on top.
+    private func layer(at point: CGPoint) -> Layer.ID? {
+        guard model.showsLayers, model.layersFrame.contains(point) else { return nil }
+        let layers = model.edits.layers.reversed().map(\.id), row = Int(((point.y - model.layersFrame.minY - Tune.layersInset) / Tune.layerHeight).rounded(.down))
+        return layers.indices.contains(row) ? layers[row] : nil
+    }
+
+    /// Two fingers sideways push the layer under them: left to delete it, right
+    /// for its menu, once it's let go far enough. `false` when they aren't for a
+    /// layer, or go up or down.
+    private func push(_ event: NSEvent, at point: CGPoint, in window: NSWindow) -> Bool {
+        // A wheel has no phases, and nothing to let go of.
+        guard event.hasPreciseScrollingDeltas, !(event.phase.isEmpty && event.momentumPhase.isEmpty) else { return false }
+        if event.phase == .began || event.phase == .mayBegin { push = layer(at: point).map { ($0, .zero, nil) } }
+        guard var now = push else { return false }
+        // It's done, and this is only the trackpad coasting.
+        guard event.momentumPhase.isEmpty else { return now.isAcross == true }
+        let way: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+        now.travel.width += event.scrollingDeltaX * way
+        now.travel.height += event.scrollingDeltaY * way
+        if now.isAcross == nil, hypot(now.travel.width, now.travel.height) >= Tune.leastPush { now.isAcross = abs(now.travel.width) > abs(now.travel.height) }
+        push = now
+        guard now.isAcross == true else { return now.isAcross == nil }
+        switch event.phase {
+        case .ended where model.pushed?.isFar == true && now.travel.width < 0:
+            model.delete(now.layer)
+            model.stopPushing()
+        case .ended where model.pushed?.isFar == true: offer(now.layer, in: window)
+        case .ended, .cancelled: model.stopPushing()
+        default: model.push(now.layer, by: now.travel.width)
+        }
+        return true
+    }
+
+    /// Under the layer, which stays aside until something is chosen.
+    private func offer(_ id: Layer.ID, in window: NSWindow) {
+        // From the run loop and not from a task: the menu keeps what opened it
+        // waiting, and nothing would be drawn until it's closed.
+        RunLoop.main.perform { [model] in
+            MainActor.assumeIsolated {
+                defer { model.stopPushing() }
+                guard let layer = model.edits[id], let row = model.edits.layers.reversed().map(\.id).firstIndex(of: id), let view = window.contentView else { return }
+                let menu = NSMenu(), chooser = Chooser()
+                menu.autoenablesItems = false
+                for (title, isEnabled, choose) in [("Duplicate", layer.canBeDuplicated, { model.duplicate(id) }), (layer.isHidden ? "Show" : "Hide", true, { model.toggleHidden(id) })] {
+                    let item = menu.addItem(withTitle: title, action: #selector(Chooser.choose), keyEquivalent: "")
+                    (item.target, item.isEnabled, item.representedObject) = (chooser, isEnabled, choose)
+                }
+                let frame = model.layersFrame, corner = CGPoint(x: frame.minX + Tune.layersInset, y: view.bounds.height - (frame.minY + Tune.layersInset + CGFloat(row + 1) * Tune.layerHeight))
+                // It only borrows who it tells.
+                withExtendedLifetime(chooser) { _ = menu.popUp(positioning: nil, at: view.convert(corner, from: nil), in: view) }
+            }
+        }
+    }
+
+    private final class Chooser: NSObject {
+        @objc func choose(_ item: NSMenuItem) { (item.representedObject as? () -> Void)?() }
+    }
+
     // MARK: Zooming
 
     /// A pinch zooms and two fingers move the photo. A mouse has only its
     /// wheel, so that zooms, and dragging moves; so does scrolling with ⌘.
     /// `false` when it isn't over the photo's canvas.
     private func zoom(_ event: NSEvent, in window: NSWindow) -> Bool {
-        guard model.photo != nil, let height = window.contentView?.bounds.height else { return false }
-        if event.type == .scrollWheel, model.outline.open != nil, model.settingsFrame.contains(CGPoint(x: event.locationInWindow.x, y: height - event.locationInWindow.y)) {
+        guard model.photo != nil, let place = place(event.locationInWindow, in: window) else { return false }
+        if event.type == .scrollWheel, model.outline.open != nil, model.settingsFrame.contains(place) {
             slide(event)
             return true
         }
-        let point = CGPoint(x: event.locationInWindow.x - loupe.canvas.minX, y: height - event.locationInWindow.y - loupe.canvas.minY)
+        if event.type == .scrollWheel, push(event, at: place, in: window) { return true }
+        let point = CGPoint(x: place.x - loupe.canvas.minX, y: place.y - loupe.canvas.minY)
         guard loupe.framing.canvas.contains(point) else { return false }
         switch event.type {
         case .magnify:
