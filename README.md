@@ -110,7 +110,7 @@ An example with nearly every tool:
 
 | | |
 |---|---|
-| `version` | The format's, for compatibility, currently `3`, which brought masks with many shapes. `2` had at most one, in a `shape` on its own, and is still read. A Tsubomi that only knows older ones says so and doesn't open it |
+| `version` | The format's, for compatibility, currently `3`, which brought hidden layers, and masks with many shapes. `2` had at most one, in a `shape` on its own, and is still read. A Tsubomi that only knows older ones says so and doesn't open it |
 | `photo` | The photo's name in the package. Never an external path |
 | `layers` | From the first drawn to the last. `raw` comes first, `crop` after the others and `frame` last, at most one of each. The rest can be there many times, in any order |
 
@@ -118,6 +118,7 @@ Each layer has its `tool`, and whichever of these it needs:
 
 | | |
 |---|---|
+| `isHidden` | `true` for a layer that's kept but left out of the photo. Missing otherwise |
 | `values` | Its settings, by name. One that's missing is at rest |
 | `choice` | The film, the crop's ratio or the frame's color. Missing for no film, a free crop or no frame |
 | `tints` | For `color`: `[x, y]` for `shadows`, `midtones` and `highlights`, a point on the color wheel, `x` to the right and `y` up. `[0, 0]` is the middle and no tint, 1 away is the edge. Red is to the right, and the hues go round counterclockwise |

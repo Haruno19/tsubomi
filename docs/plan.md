@@ -47,6 +47,8 @@ The five Snapseed has: RGB, for the three colors together; red, green and blue, 
 
 - Clicking a tool adds a layer; clicking a layer opens it again. There's no Apply: a change is there as soon as it's made, and undone with ⌘Z. A layer left with nothing changed goes away.
 - Raw comes first, Crop after the layers and Frame last, so a new crop never shifts anything else. The layers in between can be dragged into another order.
+- A right click on a layer deletes it, duplicates it or hides it. A copy goes right over its layer, and opens. Raw, Crop and Frame can't be duplicated, since there's one of each.
+- A hidden layer is kept, in the project too, and left out of the photo. Its name is darker in the list and its kanji or icon dotted, without a word or a symbol for it. Changing a hidden layer shows it again, since a change is there as soon as it's made; its mask and its crop show while they're being worked on.
 - A mask says where a layer applies: painted with a brush, fading from one side to the other (linear), or a circle.
 - A mask has as many gradients and circles as are drawn, of both kinds, and the layer applies wherever any of them is. Where two fades cross there's more than either, without a crease. The brush adds to them all and erases from them all, so what was erased stays so when a shape is moved or another is drawn.
 - A linear mask or a circle is drawn by dragging over the photo, then moved by its middle, and pulled by its ends or its edge. Dragging from anywhere else draws another, inside one that's there too. The gradient catches upright and level. The circle has a size and a softness, and applies inside it or outside.
@@ -98,6 +100,8 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 | `M` `L` `C` | The layer's mask: with the brush, linear, a circle; again when it's done |
 | `X` | In a mask, paint or erase; the gradient the other way; inside the circle or outside |
 | `R` `⇧R` | In Crop, a quarter turn each way |
+| `⌘D` | Duplicate the layer |
+| `H` | Hide the layer, or show it |
 | `⌫` | Delete the layer; while drawing a mask's gradients or circles, only the one being set |
 | Space, `⇧`Space | While held: without edits, the original |
 | `B` | Black or white background |

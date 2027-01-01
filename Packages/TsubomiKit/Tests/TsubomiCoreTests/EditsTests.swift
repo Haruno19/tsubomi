@@ -26,6 +26,34 @@ struct EditsTests {
         #expect(edits.layers.map(\.tool) == [.raw, .details, .adjust, .crop])
     }
 
+    @Test func aCopyIsALayerOfItsOwn() {
+        var hidden = Layer(.film, choice: 2)
+        hidden.isHidden = true
+        hidden.mask = Mask(.circle(Mask.Circle(center: Layer.middle, radius: 0.2)))
+        var edits = Edits([Layer(.raw, [.exposure: 1]), hidden, Layer(.vignette, [.vignette: 5]), Layer(.adjust), Layer(.crop, choice: 1)])
+        let copy = edits.duplicate(edits.layers[1].id)
+        #expect(edits.layers.map(\.tool) == [.raw, .film, .film, .vignette, .adjust, .crop] && copy != nil && edits.layers[2].id == copy && copy != edits.layers[1].id)
+        #expect(edits[copy]?.choice == 2 && edits[copy]?.mask == hidden.mask && edits[copy]?.isHidden == true)
+        edits[copy]?.isHidden = false
+        #expect(edits.layers[1].isHidden)
+        // What there's only one of, and what does nothing yet.
+        for index in [0, 4, 5] { _ = edits.duplicate(edits.layers[index].id) }
+        #expect(edits.layers.count == 6)
+    }
+
+    /// It does nothing now, but it's not to be lost.
+    @Test func aHiddenLayerIsKept() {
+        var layer = Layer(.adjust, [.contrast: 5])
+        layer.isHidden = true
+        #expect(Edits([layer]).kept.layers == [layer])
+    }
+
+    @Test func aHiddenCropMovesNothing() {
+        var crop = Layer(.crop, [.straighten: 5], choice: 1), frame = Layer(.frame, [.width: 50], choice: 1)
+        (crop.crop.turns, crop.isHidden, frame.isHidden) = (1, true, true)
+        #expect(Placement(Edits([crop, frame]), aspect: 1.5) == Placement(Edits(), aspect: 1.5))
+    }
+
     @Test func puttingADialBackLeavesNothing() {
         var layer = Layer(.crop)
         for _ in 0..<3 { layer.set(.straighten, to: layer[.straighten] + 0.1) }

@@ -36,15 +36,15 @@ private struct LayerRow: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            Mark(tool: layer.tool, marks: model.config.marks, size: 17).frame(width: 22).foregroundStyle(isOpen ? palette.accent : palette.ink)
+            Mark(tool: layer.tool, marks: model.config.marks, size: 17, isDotted: layer.isHidden).frame(width: 22).foregroundStyle(isOpen ? palette.accent : layer.isHidden ? palette.dim : palette.ink)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
-                    Text(layer.tool.name).font(.system(size: 12.5, weight: .medium))
+                    Text(layer.tool.name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(layer.isHidden ? palette.dim : palette.ink)
                     if !layer.mask.isEmpty {
                         Image(systemName: "paintbrush.pointed.fill").font(.system(size: 9)).foregroundStyle(palette.dim).help("Only where its mask says")
                     }
                 }
-                Text(layer.summary.isEmpty ? "Nothing yet" : layer.summary).font(.system(size: 11)).foregroundStyle(palette.dim).lineLimit(1)
+                Text(layer.summary.isEmpty ? "Nothing yet" : layer.summary).font(.system(size: 11)).foregroundStyle(layer.isHidden ? palette.faint : palette.dim).lineLimit(1)
             }
             Spacer(minLength: 0)
             if isHovered {
@@ -59,7 +59,13 @@ private struct LayerRow: View {
         .contentShape(.rect)
         .onTapGesture { model.open(layer.id) }
         .onHover { inside in withAnimation(Tune.hover) { isHovered = inside } }
+        .contextMenu {
+            Button("Delete") { model.delete(layer.id) }
+            Button("Duplicate") { model.duplicate(layer.id) }.disabled(!layer.canBeDuplicated)
+            Button(layer.isHidden ? "Show" : "Hide") { model.toggleHidden(layer.id) }
+        }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(layer.isHidden ? "Hidden" : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { model.open(layer.id) }
         .accessibilityAction(named: "Delete") { model.delete(layer.id) }

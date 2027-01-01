@@ -62,6 +62,7 @@ final class WindowInput {
             case "0": loupe.fit()
             case "s" where model.photo != nil: Task { await model.save() }
             case "e" where model.photo != nil: model.export()
+            case "d" where model.selected != nil: model.selected.map(model.duplicate)
             default: return false
             }
             return true
@@ -89,6 +90,7 @@ final class WindowInput {
             case "m": model.mask(with: .brush)
             case "l": model.mask(with: .linear)
             case "c": model.mask(with: .circle)
+            case "h" where model.selected != nil: model.selected.map(model.toggleHidden)
             case "z": loupe.toggleActual()
             case "x" where model.isMasking: model.flipMask()
             case "r" where model.layer?.tool == .crop: model.turn(clockwise: !isShifted)

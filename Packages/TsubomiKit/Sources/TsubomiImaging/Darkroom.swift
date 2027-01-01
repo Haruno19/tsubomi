@@ -120,7 +120,13 @@ public actor Darkroom {
     }
 
     private func source(_ photo: Photo, _ request: Request, side: CGFloat?) throws -> CIImage {
-        try negative.image(of: photo, raw: request.look == .edited ? request.edits[.raw] : nil, side: side)
+        try negative.image(of: photo, raw: request.look == .edited ? request.edits[.raw].flatMap { Self.shows($0, in: request) ? $0 : nil } : nil, side: side)
+    }
+
+    /// A hidden layer is there only while it's being worked on: its mask made,
+    /// or its crop pulled.
+    private static func shows(_ layer: Layer, in request: Request) -> Bool {
+        !layer.isHidden || layer.id == request.painting || layer.tool == .crop && request.isCropping
     }
 
     private static func scaled(_ image: CIImage, by scale: Double) -> CIImage {
@@ -144,7 +150,7 @@ public actor Darkroom {
     private func finish(_ source: CIImage, _ request: Request) -> CIImage {
         guard request.look != .original else { return source }
         var image = source
-        for layer in request.edits.layers {
+        for layer in request.edits.layers where Self.shows(layer, in: request) {
             switch layer.tool {
             case .raw: break
             case .crop: if request.painting == nil { image = crop(image, layer, isCut: !request.isCropping) }

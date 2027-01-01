@@ -207,6 +207,21 @@ struct ImagingTests {
         #expect(after.width == 720 && after.height == 520 && after[0.02, 0.5] == [255, 255, 255] && after[0.25, 0.3][0] > 150)
     }
 
+    @Test func aHiddenLayerIsntThere() async throws {
+        let photo = try photo()
+        var adjust = Layer(.adjust, [.brightness: 80]), crop = Layer(.crop), frame = Layer(.frame, [.width: 40], choice: 2)
+        crop.crop.rect = CGRect(x: 0.5, y: 0, width: 0.5, height: 1)
+        adjust.mask = Mask(.linear(Mask.Linear(from: CGPoint(x: 0.5, y: 0), to: CGPoint(x: 0.5, y: 1))))
+        (adjust.isHidden, crop.isHidden, frame.isHidden) = (true, true, true)
+        let before = try Pixels(photo.url), after = try await print(photo, [adjust, crop, frame])
+        #expect(after.width == before.width && after.height == before.height)
+        for x in [0.1, 0.5, 0.9] { for y in [0.1, 0.5, 0.9] { #expect(Pixels.far(after[x, y], before[x, y]) <= 1) } }
+        // While its mask is made it shows, or there'd be nothing to go by.
+        var request = Darkroom.Request(Edits([adjust, crop, frame]))
+        request.painting = adjust.id
+        #expect(Pixels.far(Pixels(try await Darkroom().print(photo, request).image)[0.5, 0.05], before[0.5, 0.05]) > 20)
+    }
+
     @Test func aMaskSaysWhere() async throws {
         let photo = try photo()
         var layer = Layer(.adjust, [.brightness: 80])

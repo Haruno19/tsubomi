@@ -120,7 +120,7 @@ extension UTType {
     /// panels, the toolbar and the whole menu bar would be made anew each time.
     struct Outline: Equatable {
         struct Open: Equatable {
-            var id: Layer.ID, tool: Tool, choice: Int, isSideways: Bool, hasMask: Bool, shapes: [Hand]
+            var id: Layer.ID, tool: Tool, choice: Int, isSideways: Bool, isHidden: Bool, canBeDuplicated: Bool, hasMask: Bool, shapes: [Hand]
         }
         var open: Open?
         var hasLayers = false
@@ -128,7 +128,7 @@ extension UTType {
 
     private func outlined() {
         let open = layer.map { layer in
-            Outline.Open(id: layer.id, tool: layer.tool, choice: layer.choice, isSideways: layer.crop.isSideways, hasMask: !layer.mask.isEmpty, shapes: layer.mask.shapes.map(Hand.init))
+            Outline.Open(id: layer.id, tool: layer.tool, choice: layer.choice, isSideways: layer.crop.isSideways, isHidden: layer.isHidden, canBeDuplicated: layer.canBeDuplicated, hasMask: !layer.mask.isEmpty, shapes: layer.mask.shapes.map(Hand.init))
         }
         let now = Outline(open: open, hasLayers: !edits.layers.isEmpty)
         if now != outline { outline = now }
@@ -457,6 +457,28 @@ extension UTType {
         draw()
     }
 
+    /// The copy opens: it's there to be made different.
+    func duplicate(_ id: Layer.ID) {
+        let before = edits
+        guard let copy = withAnimation(Tune.open, { edits.duplicate(id) }) else { return }
+        history.note(before)
+        open(copy)
+    }
+
+    /// Hides it, or shows it again. What's being worked on shows even so, and
+    /// hiding it is being done with that.
+    func toggleHidden(_ id: Layer.ID) {
+        history.note(edits)
+        withAnimation(Tune.open) {
+            edits[id]?.isHidden.toggle()
+            if id == selected, outline.open?.isHidden == true {
+                hand = nil
+                focus = items.first
+            }
+        }
+        if id == selected, layer?.isHidden == true, layer?.tool == .crop { close() } else { draw() }
+    }
+
     /// By places in the list; `false` when it can't go there.
     func move(_ id: Layer.ID, by steps: Int) -> Bool {
         guard edits.canMove(id, by: steps) else { return false }
@@ -485,6 +507,8 @@ extension UTType {
         guard var layer else { return }
         edit(&layer)
         guard layer != self.layer else { return }
+        // A change is there as soon as it's made, so it isn't hidden anymore.
+        layer.isHidden = false
         edits[layer.id] = layer
         draw()
     }

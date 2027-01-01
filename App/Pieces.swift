@@ -6,11 +6,33 @@ struct Mark: View {
     let tool: Tool
     let marks: Config.Marks
     let size: CGFloat
+    /// For a layer that's hidden.
+    var isDotted = false
 
-    var body: some View {
+    var body: some View { if isDotted { glyph.mask { Dots() } } else { glyph } }
+
+    @ViewBuilder private var glyph: some View {
         switch marks {
         case .kanji: Text(tool.kanji).font(.kanji(size))
         case .icons: Image(systemName: tool.symbol).font(.system(size: size * 0.78))
+        }
+    }
+}
+
+/// Every other row half a step along, so that no line of a mark falls between
+/// them, level or upright.
+private struct Dots: View {
+    var body: some View {
+        Canvas { canvas, size in
+            let side = Tune.dotPitch * Tune.dotSize
+            var dots = Path()
+            for row in 0...Int(size.height / Tune.dotPitch * 2) {
+                for column in 0...Int(size.width / Tune.dotPitch) {
+                    let x = (CGFloat(column) + (row.isMultiple(of: 2) ? 0 : 0.5)) * Tune.dotPitch, y = CGFloat(row) * Tune.dotPitch / 2
+                    dots.addEllipse(in: CGRect(x: x - side / 2, y: y - side / 2, width: side, height: side))
+                }
+            }
+            canvas.fill(dots, with: .color(.black))
         }
     }
 }

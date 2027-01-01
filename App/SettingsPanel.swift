@@ -12,7 +12,7 @@ struct SettingsPanel: View {
         if let layer = model.outline.open {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
-                    Mark(tool: layer.tool, marks: model.config.marks, size: 25)
+                    Mark(tool: layer.tool, marks: model.config.marks, size: 25, isDotted: layer.isHidden)
                     Text(layer.tool.name).font(.system(size: 17, weight: .semibold))
                     Spacer()
                     if layer.tool.isLayer { MaskButton(model: model) }

@@ -28,6 +28,7 @@ struct ProjectFileTests {
         film.mask = Mask(.circle(Mask.Circle(center: CGPoint(x: 0.3, y: 0.6), radius: 0.2, softness: 0.35, isOutside: true)), .linear(Mask.Linear(from: CGPoint(x: 0, y: 1), to: CGPoint(x: 0, y: 0.5))),
                          .circle(Mask.Circle(center: CGPoint(x: 0.8, y: 0.1), radius: 0.05)))
         color[.shadows] = CGPoint(x: -0.25, y: 0.5)
+        color.isHidden = true
         crop.crop.turns = 1
         crop.crop.rect = CGRect(x: 0.1, y: 0, width: 1 / 3, height: 1)
         frame.set(.width, to: 14)
@@ -38,7 +39,7 @@ struct ProjectFileTests {
         let edits = full, back = try ProjectFile.decode(ProjectFile.encode(edits, of: "a.jpg"), named: "a").edits
         #expect(back.layers.count == 8)
         for (a, b) in zip(edits.layers, back.layers) {
-            #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop && a.center == b.center && a.curves == b.curves)
+            #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop && a.center == b.center && a.curves == b.curves && a.isHidden == b.isHidden)
         }
     }
 

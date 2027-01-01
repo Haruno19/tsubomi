@@ -23,6 +23,11 @@ enum Tune {
     static let settingLine: CGFloat = settingsWidth - 2 * (8 + 10)
     static let filmRow: CGFloat = 26
     static let layerHeight: CGFloat = 44
+    /// Of the dots a hidden layer's mark is made of: from one to the next, and
+    /// how much of that each fills. Any finer, and on a screen that isn't
+    /// Retina they run together.
+    static let dotPitch: CGFloat = 3
+    static let dotSize: CGFloat = 0.72
     static let toolWidth: CGFloat = 92
     static let wheel: CGFloat = 104
     /// How near a curve's point takes hold of it.

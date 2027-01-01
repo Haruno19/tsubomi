@@ -20,7 +20,7 @@ public struct Placement: Equatable, Sendable {
         // In units of the photo's height, up to the end.
         var size = SIMD2(aspect, 1.0)
         onward = Self.scale(size)
-        if let layer = edits[.crop] {
+        if let layer = edits[.crop], !layer.isHidden {
             for _ in 0..<layer.crop.turns {
                 // With the clock: the left goes to the top, the top to the right.
                 onward = double3x3(rows: [SIMD3(0, -1, size.y), SIMD3(1, 0, 0), SIMD3(0, 0, 1)]) * onward
@@ -41,7 +41,7 @@ public struct Placement: Equatable, Sendable {
             onward = Self.move(SIMD2(-rect.minX, -rect.minY) * size) * onward
             size *= SIMD2(rect.width, rect.height)
         }
-        if let layer = edits[.frame], layer.choice > 0 {
+        if let layer = edits[.frame], !layer.isHidden, layer.choice > 0 {
             let width = size.max() * layer.amount(.width) * Self.widestFrame
             onward = Self.move(SIMD2(width, width)) * onward
             size += 2 * width

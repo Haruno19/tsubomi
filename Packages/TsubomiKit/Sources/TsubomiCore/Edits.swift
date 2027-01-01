@@ -74,8 +74,10 @@ public struct Mask: Equatable, Sendable {
 
 /// One use of a tool, with everything it's set to.
 public struct Layer: Identifiable, Equatable, Sendable {
-    public let id: UUID
+    public private(set) var id: UUID
     public let tool: Tool
+    /// Kept as it is and left out of the photo.
+    public var isHidden = false
     /// Only what isn't at rest.
     public internal(set) var values: [Dial: Double] = [:]
     /// Of `tool.choices`.
@@ -151,6 +153,16 @@ public struct Layer: Identifiable, Equatable, Sendable {
     /// would go away while its layer is still being thought about.
     public var isUntouched: Bool { values.isEmpty && choice == 0 && tints.isEmpty && mask.isEmpty && crop == Crop() && curves.values.allSatisfy(\.isStraight) && center == Self.middle }
 
+    /// The same settings, mask and all, as a layer of its own.
+    var copy: Layer {
+        var copy = self
+        copy.id = UUID()
+        return copy
+    }
+
+    /// Two that do nothing would be one too many.
+    public var canBeDuplicated: Bool { tool.isLayer && !isUntouched }
+
     /// What it does, in the few words there's room for.
     public var summary: String {
         var words: [String] = []
@@ -222,6 +234,14 @@ public struct Edits: Equatable, Sendable {
     }
 
     public mutating func remove(_ id: Layer.ID) { layers.removeAll { $0.id == id } }
+
+    /// Right over the one it's a copy of. `nil` for what there can be only one of.
+    public mutating func duplicate(_ id: Layer.ID) -> Layer.ID? {
+        guard let index = layers.firstIndex(where: { $0.id == id }), layers[index].canBeDuplicated else { return nil }
+        let copy = layers[index].copy
+        layers.insert(copy, at: index + 1)
+        return copy.id
+    }
 
     /// Whether it can go that many places later: only among the layers.
     public func canMove(_ id: Layer.ID, by steps: Int) -> Bool {

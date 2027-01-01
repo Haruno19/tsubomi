@@ -14,8 +14,9 @@ import AppKit
 /// the first one. That costs next to nothing: on the same drive macOS shares
 /// the copy's contents, when it's saved again too.
 public actor ProjectFile {
-    /// 2 since there are curves and masks have shapes, 3 since a mask has many:
-    /// an older Tsubomi would leave them out, and the layer would be everywhere.
+    /// 2 since there are curves and masks have shapes, 3 since a mask has many
+    /// and layers can be hidden: an older Tsubomi would leave those out, and
+    /// the layer would be everywhere, or there when it shouldn't.
     private static let version = 3
     private static let edits = "edits.json"
     public static let pathExtension = "tsubomi"
@@ -126,6 +127,7 @@ public actor ProjectFile {
     /// changed.
     private struct Entry: Codable {
         var tool: String
+        var isHidden: Bool?
         var choice: String?
         var values: [String: Double]?
         var tints: [String: [Double]]?
@@ -169,6 +171,7 @@ public actor ProjectFile {
 
         init(_ layer: Layer) {
             tool = layer.tool.rawValue
+            if layer.isHidden { isHidden = true }
             if layer.choice > 0 { choice = layer.tool.choices[layer.choice] }
             if !layer.values.isEmpty { values = Dictionary(uniqueKeysWithValues: layer.values.map { ($0.rawValue, $1) }) }
             if !layer.tints.isEmpty { tints = Dictionary(uniqueKeysWithValues: layer.tints.map { ($0.rawValue, Self.pair($1)) }) }
@@ -199,6 +202,7 @@ public actor ProjectFile {
         func layer() throws -> Layer {
             guard let tool = Tool(rawValue: Tool.current(tool)) else { throw Unknown() }
             var layer = Layer(tool)
+            layer.isHidden = isHidden ?? false
             if let choice {
                 guard let index = tool.choices.firstIndex(of: choice) else { throw Unknown() }
                 layer.choice = index
