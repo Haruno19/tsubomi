@@ -207,15 +207,17 @@ final class WindowInput {
         return true
     }
 
-    /// Under the layer, which stays aside until something is chosen. Under where
-    /// it is and not where it was: with another display on the left, macOS throws
-    /// a menu that opens by the edge to the other side of the screen.
+    /// Under where the layer was pushed to, and not where it goes back to: with
+    /// another display on the left, macOS throws a menu that opens by the edge to
+    /// the other side of the screen.
     private func offer(_ id: Layer.ID, in window: NSWindow) {
         // From the run loop and not from a task: the menu keeps what opened it
         // waiting, and nothing would be drawn until it's closed.
         RunLoop.main.perform { [model] in
             MainActor.assumeIsolated {
-                defer { model.stopPushing() }
+                let aside = model.pushed?.offset ?? 0
+                // The menu runs the loop once it's open, so that's when it goes back.
+                RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { model.stopPushing() } }
                 guard let layer = model.edits[id], let row = model.edits.layers.reversed().map(\.id).firstIndex(of: id), let view = window.contentView else { return }
                 let menu = NSMenu(), chooser = Chooser()
                 menu.autoenablesItems = false
@@ -223,7 +225,7 @@ final class WindowInput {
                     let item = menu.addItem(withTitle: title, action: #selector(Chooser.choose), keyEquivalent: "")
                     (item.target, item.isEnabled, item.representedObject) = (chooser, isEnabled, choose)
                 }
-                let frame = model.layersFrame, aside = model.pushed?.offset ?? 0
+                let frame = model.layersFrame
                 let corner = CGPoint(x: frame.minX + Tune.layersInset + aside, y: view.bounds.height - (frame.minY + Tune.layersInset + CGFloat(row + 1) * Tune.layerHeight))
                 // It only borrows who it tells.
                 withExtendedLifetime(chooser) { _ = menu.popUp(positioning: nil, at: view.convert(corner, from: nil), in: view) }

@@ -498,7 +498,7 @@ extension UTType {
         pushed = new
     }
 
-    func stopPushing() { withAnimation(Tune.open) { pushed = nil } }
+    func stopPushing() { withAnimation(Tune.letGo) { pushed = nil } }
 
     /// By places in the list; `false` when it can't go there.
     func move(_ id: Layer.ID, by steps: Int) -> Bool {
