@@ -484,6 +484,9 @@ extension UTType {
         var layer: Layer.ID, by: CGFloat
         /// Let go now, something comes of it.
         var isFar: Bool { abs(by) >= Tune.pushReach }
+        /// Where it's drawn: with the fingers as far as it matters, and then it
+        /// holds back.
+        var offset: CGFloat { (min(abs(by), Tune.pushReach) + max(abs(by) - Tune.pushReach, 0) / 4) * (by < 0 ? -1 : 1) }
     }
 
     private(set) var pushed: Push?

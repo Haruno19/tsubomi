@@ -35,13 +35,7 @@ private struct LayerRow: View {
     private var isOpen: Bool { model.selected == layer.id }
     private var push: AppModel.Push? { model.pushed.flatMap { $0.layer == layer.id ? $0 : nil } }
 
-    /// With the fingers as far as it matters, and then it holds back.
-    private var offset: CGFloat {
-        guard let by = push?.by else { return 0 }
-        return by.sign == .minus ? -held(-by) : held(by)
-    }
-
-    private func held(_ by: CGFloat) -> CGFloat { min(by, Tune.pushReach) + max(by - Tune.pushReach, 0) / 4 }
+    private var offset: CGFloat { push?.offset ?? 0 }
 
     var body: some View {
         HStack(spacing: 9) {

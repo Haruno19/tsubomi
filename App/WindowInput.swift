@@ -207,7 +207,9 @@ final class WindowInput {
         return true
     }
 
-    /// Under the layer, which stays aside until something is chosen.
+    /// Under the layer, which stays aside until something is chosen. Under where
+    /// it is and not where it was: with another display on the left, macOS throws
+    /// a menu that opens by the edge to the other side of the screen.
     private func offer(_ id: Layer.ID, in window: NSWindow) {
         // From the run loop and not from a task: the menu keeps what opened it
         // waiting, and nothing would be drawn until it's closed.
@@ -221,7 +223,8 @@ final class WindowInput {
                     let item = menu.addItem(withTitle: title, action: #selector(Chooser.choose), keyEquivalent: "")
                     (item.target, item.isEnabled, item.representedObject) = (chooser, isEnabled, choose)
                 }
-                let frame = model.layersFrame, corner = CGPoint(x: frame.minX + Tune.layersInset, y: view.bounds.height - (frame.minY + Tune.layersInset + CGFloat(row + 1) * Tune.layerHeight))
+                let frame = model.layersFrame, aside = model.pushed?.offset ?? 0
+                let corner = CGPoint(x: frame.minX + Tune.layersInset + aside, y: view.bounds.height - (frame.minY + Tune.layersInset + CGFloat(row + 1) * Tune.layerHeight))
                 // It only borrows who it tells.
                 withExtendedLifetime(chooser) { _ = menu.popUp(positioning: nil, at: view.convert(corner, from: nil), in: view) }
             }
