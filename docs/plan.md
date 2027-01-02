@@ -18,7 +18,7 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 
 ### RAW decoders
 
-macOS develops RAW files, and for some cameras it gets something wrong. Where that was measured, there's a decoder for the camera: still macOS's, with what's wrong put right. A file from that camera starts with it, and Raw has a choice between it and macOS's. With any other camera there's nothing to choose, so nothing is shown.
+macOS develops RAW files, and for some cameras it gets something wrong. Where that was measured, there's a decoder for the camera: still macOS's, with what's wrong put right. A file from that camera starts with it, and the first row in Raw is a menu to choose between it and macOS's: a menu, so there's room for however many there come to be. With any other camera there's nothing to choose, so nothing is shown.
 
 There's one, for the author's Panasonic Lumix LX5. macOS starts green a little higher than red and blue, then takes as much off all three in the shadows, and the darkest browns came out red. It was measured on one file, at ISO 80.
 

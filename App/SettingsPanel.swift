@@ -46,7 +46,7 @@ struct SettingsPanel: View {
                 switch layer.tool {
                 case .film: Films(model: model, layer: layer)
                 case .curves: CurveGraph(model: model)
-                case .raw: if model.photo?.decoder != nil { Choices(model: model, layer: layer) }
+                case .raw: if let camera = model.photo?.decoder?.name { DecoderRow(model: model, layer: layer, camera: camera) }
                 default: Choices(model: model, layer: layer)
                 }
             case .tint, .point: EmptyView()
@@ -65,54 +65,79 @@ struct SettingsPanel: View {
     }
 }
 
-/// One of a few: a crop's ratio, a frame's color, a RAW file's decoder.
+/// One of a few: a crop's ratio, a frame's color.
 private struct Choices: View {
     let model: AppModel
     let layer: AppModel.Outline.Open
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let isRaw = layer.tool == .raw, isFocused = model.focus == .choice
         HStack(spacing: 1) {
-            // The others say what they are. In the row and not over it, or the
-            // settings that follow would seem to be the decoder's.
-            if isRaw {
-                Text("RAW decoder").font(.system(size: 12.5, weight: isFocused ? .medium : .regular)).foregroundStyle(isFocused ? palette.ink : palette.dim)
-                Spacer(minLength: 0)
-            }
             ForEach(Array(layer.tool.choices.enumerated()), id: \.offset) { index, name in
                 let isChosen = index == layer.choice
                 Text(label(index, name)).font(.system(size: 11.5, weight: isChosen ? .medium : .regular))
-                    .foregroundStyle(isChosen ? (isFocused ? palette.accent : palette.ink) : palette.dim)
+                    .foregroundStyle(isChosen ? (model.focus == .choice ? palette.accent : palette.ink) : palette.dim)
                     .fixedSize().padding(.horizontal, inset).frame(height: 25)
                     .background(isChosen ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
                     .contentShape(.rect)
                     .onTapGesture { model.choose(index) }
-                    .help(help(index, isChosen: isChosen))
+                    .help(isChosen && layer.tool == .crop && Crop.Ratio(rawValue: index)?.canTurn == true ? "Again for the other way round" : "")
                     .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { model.choose(index) }
             }
         }
-        .padding(EdgeInsets(top: 0, leading: isRaw ? 10 : layer.tool == .crop ? 10 - inset : 4, bottom: 8, trailing: isRaw ? 10 - inset : 0))
+        .padding(EdgeInsets(top: 0, leading: layer.tool == .crop ? 10 - inset : 4, bottom: 8, trailing: 0))
     }
 
     /// The ratios are many for one row.
     private var inset: CGFloat { layer.tool == .crop ? 4 : 8 }
 
-    private func help(_ index: Int, isChosen: Bool) -> String {
-        switch layer.tool {
-        case .crop where isChosen && Crop.Ratio(rawValue: index)?.canTurn == true: "Again for the other way round"
-        case .raw: index == 0 ? "macOS's, with this camera's blacks put right" : "As macOS develops it"
-        default: ""
-        }
-    }
-
-    /// Ratios are written the way they'd be used, and a decoder by its camera.
+    /// Ratios are written the way they'd be used.
     private func label(_ index: Int, _ name: String) -> String {
-        if layer.tool == .raw, index == 0, let decoder = model.photo?.decoder { return decoder.name }
         guard layer.tool == .crop, let ratio = Crop.Ratio(rawValue: index) else { return name }
         let isSideways = index == layer.choice ? layer.isSideways : model.isSideways(ratio)
         return isSideways ? ratio.sidewaysName : ratio.name
+    }
+}
+
+/// What develops a RAW file. A menu and not all of them side by side: however
+/// many there come to be, and however long a camera's name, it's one row, like
+/// the settings it's over.
+private struct DecoderRow: View {
+    let model: AppModel
+    let layer: AppModel.Outline.Open
+    /// Whose decoder it is, when it isn't macOS's.
+    let camera: String
+    @Environment(\.palette) private var palette
+
+    private func name(of choice: Int) -> String { choice == 0 ? camera : layer.tool.choices[choice] }
+
+    var body: some View {
+        let isFocused = model.focus == .choice
+        HStack(spacing: 12) {
+            Text("RAW decoder").foregroundStyle(isFocused ? palette.ink : palette.dim).fixedSize()
+            Spacer(minLength: 0)
+            Menu {
+                Picker("RAW decoder", selection: Binding { layer.choice } set: { model.choose($0) }) {
+                    ForEach(layer.tool.choices.indices, id: \.self) { Text(name(of: $0)).tag($0) }
+                }
+                .pickerStyle(.inline).labelsHidden()
+            } label: {
+                HStack(spacing: 4) {
+                    Text(name(of: layer.choice)).lineLimit(1).truncationMode(.middle)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).accessibilityHidden(true)
+                }
+                .foregroundStyle(isFocused ? palette.accent : palette.ink).contentShape(.rect)
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .help(layer.choice == 0 ? "macOS's, with this camera's blacks put right" : "As macOS develops it")
+            .accessibilityLabel("RAW decoder").accessibilityValue(name(of: layer.choice))
+        }
+        .font(.system(size: 12.5, weight: isFocused ? .medium : .regular))
+        .padding(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
+        .background(isFocused ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
+        .contentShape(.rect)
+        .onTapGesture { model.focus = .choice }
     }
 }
 
