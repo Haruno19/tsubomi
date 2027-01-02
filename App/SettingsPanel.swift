@@ -48,6 +48,11 @@ struct SettingsPanel: View {
                 switch layer.tool {
                 case .film: Films(model: model, layer: layer)
                 case .curves: CurveGraph(model: model)
+                case .raw:
+                    if model.photo?.decoder != nil {
+                        section("RAW decoder")
+                        Choices(model: model, layer: layer)
+                    }
                 default: Choices(model: model, layer: layer)
                 }
             case .tint, .point: EmptyView()
@@ -82,7 +87,7 @@ private struct Choices: View {
                     .background(isChosen ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
                     .contentShape(.rect)
                     .onTapGesture { model.choose(index) }
-                    .help(isChosen && layer.tool == .crop && Crop.Ratio(rawValue: index)?.canTurn == true ? "Again for the other way round" : "")
+                    .help(help(index, isChosen: isChosen))
                     .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { model.choose(index) }
             }
@@ -93,8 +98,17 @@ private struct Choices: View {
     /// The ratios are many for one row.
     private var inset: CGFloat { layer.tool == .crop ? 4 : 8 }
 
-    /// Ratios are written the way they'd be used.
+    private func help(_ index: Int, isChosen: Bool) -> String {
+        switch layer.tool {
+        case .crop where isChosen && Crop.Ratio(rawValue: index)?.canTurn == true: "Again for the other way round"
+        case .raw: index == 0 ? "macOS's, with this camera's blacks put right" : "As macOS develops it"
+        default: ""
+        }
+    }
+
+    /// Ratios are written the way they'd be used, and a decoder by its camera.
     private func label(_ index: Int, _ name: String) -> String {
+        if layer.tool == .raw, index == 0, let decoder = model.photo?.decoder { return decoder.name }
         guard layer.tool == .crop, let ratio = Crop.Ratio(rawValue: index) else { return name }
         let isSideways = index == layer.choice ? layer.isSideways : model.isSideways(ratio)
         return isSideways ? ratio.sidewaysName : ratio.name

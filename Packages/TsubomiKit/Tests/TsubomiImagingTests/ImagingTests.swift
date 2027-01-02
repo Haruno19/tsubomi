@@ -525,4 +525,27 @@ struct ImagingTests {
         Swift.print("bright", stride(from: 0.4, to: 1, by: 0.1).map { bright[$0, 0.5] }, "recovered", stride(from: 0.4, to: 1, by: 0.1).map { recovered[$0, 0.5] })
         #expect(recovered.light(0.55, 0.5) < bright.light(0.55, 0.5) - 6)
     }
+
+    /// A camera with a decoder of its own starts with it, and has macOS's when
+    /// that's chosen, as every other camera always does.
+    @Test func aCameraHasItsDecoder() async throws {
+        let other = try Photo(url: Samples.dng(in: Samples.folder())), lx5 = try Photo(url: Samples.dng(camera: "DMC-LX5", in: Samples.folder()))
+        #expect(other.decoder == nil && lx5.decoder?.name == "LX5")
+        // The same in every other way, and the last look of one darkroom at a time.
+        let darkrooms = [Darkroom(), Darkroom()]
+        func dark(_ index: Int, _ photo: Photo, _ layer: Layer) async throws -> [Double] {
+            let curves = Layer(.curves), tone = try await darkrooms[index].tone(of: photo, Edits([layer, curves]), under: curves.id, at: CGPoint(x: 0.12, y: 0.5))
+            return try [Curve.Channel.red, .green, .blue].map { try #require(tone)[$0] }
+        }
+        func far(_ a: [Double], _ b: [Double]) -> Double { zip(a, b).map { abs($0 - $1) }.max()! }
+        for exposure in [0.0, 1] {
+            let own = Layer(.raw, [.exposure: exposure]), macs = Layer(.raw, [.exposure: exposure], choice: 1)
+            let plain = try await dark(0, other, own), better = try await dark(1, lx5, own)
+            #expect(better[1] > plain[1] + 0.01, "\(plain) \(better)")
+            #expect(far(try await dark(1, lx5, macs), plain) < 0.002)
+            #expect(far(try await dark(0, other, macs), plain) < 0.002)
+            // The filter is used again: nothing set once may stay set.
+            #expect(far(try await dark(1, lx5, own), better) < 0.002)
+        }
+    }
 }

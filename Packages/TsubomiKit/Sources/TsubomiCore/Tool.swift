@@ -44,7 +44,9 @@ public enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .film: ["None"] + Film.allCases.map(\.code)
         case .crop: Crop.Ratio.allCases.map(\.name)
         case .frame: ["None", "Black", "White"]
-        case .raw, .adjust, .details, .color, .curves, .vignette: []
+        // What develops it. There's a choice only where a camera has its own.
+        case .raw: ["Camera", "macOS"]
+        case .adjust, .details, .color, .curves, .vignette: []
         }
     }
 
@@ -52,7 +54,7 @@ public enum Tool: String, CaseIterable, Identifiable, Sendable {
     /// and the choice above them is of a channel.
     public var items: [Item] {
         switch self {
-        case .raw: dials(.exposure, .recovery, .kelvin, .tint, .noise, .rawSharpness)
+        case .raw: dials(.exposure, .recovery, .kelvin, .tint, .noise, .rawSharpness) + [.choice]
         case .crop: [.choice] + dials(.straighten, .vertical, .horizontal)
         case .adjust: dials(.brightness, .contrast, .saturation, .ambiance, .highlights, .shadows, .temperature)
         case .details: dials(.structure, .sharpness)

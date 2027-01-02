@@ -6,7 +6,7 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 
 | Tool | | What's in it |
 |---|---|---|
-| **Raw** | once, first | Exposure, highlight recovery, temperature, tint, noise reduction, sharpening. Only there for RAW files |
+| **Raw** | once, first | Exposure, highlight recovery, temperature, tint, noise reduction, sharpening, and the decoder where a camera has its own. Only there for RAW files |
 | **Adjust** | layer | Brightness, contrast, saturation, ambiance, highlights, shadows, temperature |
 | **Details** | layer | Structure, sharpness |
 | **Color** | layer | Color grading: a tint each for shadows, midtones and highlights, and the balance between them |
@@ -15,6 +15,12 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 | **Vignette** | layer | Strength, size, and its center, dragged on the photo |
 | **Crop** | once, after the layers | Free or at a ratio, quarter turns, straightening, perspective |
 | **Frame** | once, last | A plain border with sharp corners, black or white, of any width |
+
+### RAW decoders
+
+macOS develops RAW files, and for some cameras it gets something wrong. Where that was measured, there's a decoder for the camera: still macOS's, with what's wrong put right. A file from that camera starts with it, and Raw has a choice between it and macOS's. With any other camera there's nothing to choose, so nothing is shown.
+
+There's one, for the author's Panasonic Lumix LX5. macOS starts green a little higher than red and blue, then takes as much off all three in the shadows, and the darkest browns came out red. It was measured on one file, at ISO 80.
 
 ### Films
 
@@ -129,7 +135,7 @@ The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any oth
 - Each save puts a whole new project in the place of the old one: it's never half saved, and the Finder shows the new icon. Tags given in the Finder stay.
 - `⌘E` exports a finished JPEG or PNG, and nothing beside it.
 - Nothing is written unless it's asked for. Quitting, closing the window or opening another photo asks first about edits that would be lost: those neither saved nor exported, and in a project those not saved.
-- RAW is read by macOS. The author's camera is a Panasonic Lumix LX5, which macOS 27.2 lists as supported.
+- RAW is read by macOS. The author's camera is a Panasonic Lumix LX5, which macOS 27.2 lists as supported; [its decoder](#raw-decoders) puts its shadows right.
 
 ## Releases
 

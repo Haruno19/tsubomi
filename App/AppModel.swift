@@ -718,7 +718,7 @@ extension UTType {
         case .brush: [.dial(.maskSize), .dial(.maskSoftness), .dial(.maskStrength)]
         case .linear: []
         case .circle: outline.open?.shapes.contains(.circle) == true ? [.dial(.maskSize), .dial(.maskSoftness)] : []
-        case nil: layer?.items(of: channel) ?? []
+        case nil: layer?.items(of: channel).filter { $0 != .choice || layer?.tool != .raw || photo?.decoder != nil } ?? []
         }
     }
 

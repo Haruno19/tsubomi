@@ -51,7 +51,7 @@ enum Samples {
 
     /// The smallest DNG macOS develops: a ramp from dark to light across, and
     /// past what the sensor holds at the right end.
-    static func dng(_ width: Int = 640, _ height: Int = 480, in folder: URL) throws -> URL {
+    static func dng(_ width: Int = 640, _ height: Int = 480, camera: String = "Test Camera", in folder: URL) throws -> URL {
         var pixels = Data(capacity: width * height * 2)
         for y in 0..<height {
             for x in 0..<width {
@@ -70,10 +70,10 @@ enum Samples {
         let matrix = [3.2406, -1.5372, -0.4986, -0.9689, 1.8758, 0.0415, 0.0557, -0.2040, 1.0570]
         let fields: [(tag: UInt16, type: UInt16, count: Int, data: Data)] = [
             (254, 4, 1, longs([0])), (256, 4, 1, longs([UInt32(width)])), (257, 4, 1, longs([UInt32(height)])), (258, 3, 1, shorts([16])),
-            (259, 3, 1, shorts([1])), (262, 3, 1, shorts([32803])), (271, 2, 5, text("Test")), (272, 2, 12, text("Test Camera")),
+            (259, 3, 1, shorts([1])), (262, 3, 1, shorts([32803])), (271, 2, 5, text("Test")), (272, 2, camera.utf8.count + 1, text(camera)),
             (273, 4, 1, longs([0])), (274, 3, 1, shorts([1])), (277, 3, 1, shorts([1])), (278, 4, 1, longs([UInt32(height)])),
             (279, 4, 1, longs([UInt32(pixels.count)])), (284, 3, 1, shorts([1])), (33421, 3, 2, shorts([2, 2])), (33422, 1, 4, Data([0, 1, 1, 2])),
-            (50706, 1, 4, Data([1, 4, 0, 0])), (50707, 1, 4, Data([1, 1, 0, 0])), (50708, 2, 12, text("Test Camera")),
+            (50706, 1, 4, Data([1, 4, 0, 0])), (50707, 1, 4, Data([1, 1, 0, 0])), (50708, 2, camera.utf8.count + 1, text(camera)),
             (50714, 3, 1, shorts([256])), (50717, 3, 1, shorts([16383])), (50721, 10, 9, rationals(matrix)), (50728, 5, 3, rationals([0.5, 1, 0.5])),
             (50778, 3, 1, shorts([21])),
         ]

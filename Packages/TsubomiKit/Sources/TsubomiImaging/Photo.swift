@@ -12,6 +12,8 @@ public struct Photo: Equatable, Sendable {
     /// Where a RAW file starts from, for the settings that have no zero: the
     /// white balance it was shot with, and what macOS advises for its camera.
     public let rests: [Dial: Double]
+    /// For its camera, if there's one besides macOS's.
+    public let decoder: Decoder?
 
     public var name: String { url.lastPathComponent }
     var longSide: CGFloat { max(size.width, size.height) }
@@ -24,6 +26,7 @@ public struct Photo: Equatable, Sendable {
         if isRaw {
             guard let filter = CIRAWFilter(imageURL: url), let image = filter.outputImage, image.extent.width >= 1, !image.extent.isInfinite else { throw TsubomiError.notAPhoto(file: url.lastPathComponent) }
             size = image.extent.size
+            decoder = Decoder.of(filter)
             rests = [
                 .kelvin: Dial.kelvin.settled(Double(filter.neutralTemperature)),
                 .noise: Dial.noise.settled(Double(filter.luminanceNoiseReductionAmount) * 100),
@@ -36,7 +39,7 @@ public struct Photo: Equatable, Sendable {
                   width >= 1, height >= 1 else { throw TsubomiError.notAPhoto(file: url.lastPathComponent) }
             let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
             size = orientation > 4 ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
-            rests = [:]
+            (rests, decoder) = ([:], nil)
         }
     }
 

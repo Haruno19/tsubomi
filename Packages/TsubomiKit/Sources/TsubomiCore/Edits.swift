@@ -123,6 +123,9 @@ public struct Layer: Identifiable, Equatable, Sendable {
     /// From -1 to 1, or from 0.
     public func amount(_ dial: Dial) -> Double { self[dial] / 100 }
 
+    /// Chosen over the camera's own, for a RAW file that has one.
+    public var hasMacsDecoder: Bool { tool == .raw && choice > 0 }
+
     /// None when there's only grain.
     public var film: Film? { tool == .film && choice > 0 ? Film.allCases[choice - 1] : nil }
 
@@ -170,7 +173,7 @@ public struct Layer: Identifiable, Equatable, Sendable {
             if ratio != .free { words.append(crop.isSideways ? ratio.sidewaysName : ratio.name) } else if crop.rect != Crop.whole { words.append("Free") }
             if crop.turns != 0 { words.append("Turned \(crop.turns == 3 ? "\u{2212}90" : "\(crop.turns * 90)")°") }
         } else if choice > 0 {
-            words.append(film?.name ?? tool.choices[choice])
+            words.append((tool == .raw ? "Decoder " : "") + (film?.name ?? tool.choices[choice]))
         }
         for channel in Curve.Channel.allCases {
             let curve = self[channel], moved = curve.points.indices.filter(curve.isMoved).map { curve.points[$0].tones }
