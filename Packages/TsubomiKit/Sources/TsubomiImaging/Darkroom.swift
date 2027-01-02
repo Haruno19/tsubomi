@@ -129,7 +129,9 @@ public actor Darkroom {
     }
 
     private func source(_ photo: Photo, _ request: Request, side: CGFloat?) throws -> CIImage {
-        try negative.image(of: photo, raw: request.look.hasEdits ? request.edits[.raw].flatMap { Self.shows($0, in: request) ? $0 : nil } : nil, side: side)
+        // The same decoder with the edits and without: what's compared is what
+        // was done to the photo, and not two ways of reading it.
+        try negative.image(of: photo, raw: request.look.hasEdits ? request.edits[.raw].flatMap { Self.shows($0, in: request) ? $0 : nil } : nil, decoder: request.edits.decoder, side: side)
     }
 
     /// A hidden layer is there only while it's being worked on: its mask made,

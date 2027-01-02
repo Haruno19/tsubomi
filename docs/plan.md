@@ -20,6 +20,8 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 
 macOS develops RAW files, and for some cameras it gets something wrong. Where that was measured, there's a decoder for the camera: still macOS's, with what's wrong put right. A file from that camera starts with it, and the first row in Raw is a menu to choose between it and macOS's: a menu, so there's room for however many there come to be. With any other camera there's nothing to choose, so nothing is shown.
 
+It isn't one of the edits but what they're made over: the same with them and without, so comparing never changes how the file is read. A project has its name, from the first save. One without, as all those from before, is macOS's, so a decoder added for a camera changes no photo that was finished without it.
+
 There's one, for the author's Panasonic Lumix LX5. macOS starts green a little higher than red and blue, then takes as much off all three in the shadows, and the darkest browns came out red. It was measured on one file, at ISO 80.
 
 ### Films
@@ -134,7 +136,7 @@ The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any oth
 - Each save puts a whole new project in the place of the old one: it's never half saved, and the Finder shows the new icon. Tags given in the Finder stay.
 - `⌘E` exports a finished JPEG or PNG, and nothing beside it.
 - Nothing is written unless it's asked for. Quitting, closing the window or opening another photo asks first about edits that would be lost: those neither saved nor exported, and in a project those not saved.
-- RAW is read by macOS. The author's camera is a Panasonic Lumix LX5, which macOS 27.2 lists as supported; [its decoder](#raw-decoders) puts its shadows right.
+- RAW is read by macOS. The author's camera is a Panasonic Lumix LX5, which macOS 27.2 lists as supported; [its decoder](#raw-decoders) puts its shadows right. That was measured at ISO 80, and is still to be checked at higher ones.
 
 ## Releases
 

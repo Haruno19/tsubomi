@@ -164,12 +164,14 @@ extension UTType {
                 let isProject = url.pathExtension.lowercased() == ProjectFile.pathExtension
                 let contents = isProject ? try await file.open(url) : ProjectFile.Contents(photo: url)
                 let photo = try await Task.detached(priority: .userInitiated) { try Photo(url: contents.photo) }.value
-                let print = try await darkroom.print(photo, Darkroom.Request(contents.edits))
+                let edits = isProject ? contents.edits : photo.start
+                guard photo.canBeDeveloped(with: edits) else { throw TsubomiError.newerProject(file: url.lastPathComponent) }
+                let print = try await darkroom.print(photo, Darkroom.Request(edits))
                 guard !Task.isCancelled else { return }
-                (self.photo, self.edits, self.print) = (photo, contents.edits, print)
+                (self.photo, self.edits, self.print) = (photo, edits, print)
                 project = isProject && !contents.isLoose ? url : nil
                 places = (Place(photo.url), project.map(Place.init))
-                (saved, exported) = (contents.edits.kept, nil)
+                (saved, exported) = (edits.kept, nil)
                 (selected, focus, hand, closeUp, drawn) = (nil, nil, nil, nil, nil)
                 history = History(sameTouch: Tune.sameTouch)
                 loupe.reset()
@@ -581,6 +583,17 @@ extension UTType {
         }
     }
 
+    /// For this photo: its camera's and macOS's, or none when there's only that.
+    var decoders: [String?] { photo?.decoder.map { [$0.name, nil] } ?? [] }
+
+    func choose(decoder: String?) {
+        focus = .choice
+        guard decoder != edits.decoder else { return }
+        note()
+        edits.decoder = decoder
+        draw()
+    }
+
     func undo() { history.undo(from: edits).map(restore) }
     func redo() { history.redo(from: edits).map(restore) }
 
@@ -708,7 +721,7 @@ extension UTType {
         case .brush: [.dial(.maskSize), .dial(.maskSoftness), .dial(.maskStrength)]
         case .linear: []
         case .circle: outline.open?.shapes.contains(.circle) == true ? [.dial(.maskSize), .dial(.maskSoftness)] : []
-        case nil: layer?.items(of: channel).filter { $0 != .choice || layer?.tool != .raw || photo?.decoder != nil } ?? []
+        case nil: layer?.items(of: channel).filter { $0 != .choice || layer?.tool != .raw || !decoders.isEmpty } ?? []
         }
     }
 
@@ -804,6 +817,9 @@ extension UTType {
         case .choice where layer.tool == .curves:
             let channels = Curve.Channel.allCases, index = channels.firstIndex(of: channel)! + Int(sign)
             if channels.indices.contains(index) { choose(channels[index]) }
+        case .choice where layer.tool == .raw:
+            guard let index = decoders.firstIndex(of: edits.decoder), decoders.indices.contains(index + Int(sign)) else { return }
+            choose(decoder: decoders[index + Int(sign)])
         case .choice:
             let choice = layer.choice + Int(sign)
             if layer.tool.choices.indices.contains(choice) { choose(choice) }

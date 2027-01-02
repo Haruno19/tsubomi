@@ -9,7 +9,7 @@ struct Negative {
     private struct Key: Equatable {
         var url: URL
         var raw: [Dial: Double]
-        var hasMacsDecoder: Bool
+        var decoder: String?
     }
 
     private let context: CIContext
@@ -32,12 +32,13 @@ struct Negative {
 
     init(context: CIContext) { self.context = context }
 
-    mutating func image(of photo: Photo, raw: Layer?, side: CGFloat?) throws -> CIImage {
+    mutating func image(of photo: Photo, raw: Layer?, decoder: String?, side: CGFloat?) throws -> CIImage {
         let isSmall = side.map { $0 < photo.longSide } ?? false
-        let key = Key(url: photo.url, raw: photo.isRaw ? raw?.values ?? [:] : [:], hasMacsDecoder: photo.decoder == nil || raw?.hasMacsDecoder == true)
+        let decoder = photo.decoder.flatMap { $0.name == decoder ? $0 : nil }
+        let key = Key(url: photo.url, raw: photo.isRaw ? raw?.values ?? [:] : [:], decoder: decoder?.name)
         if let kept = isSmall ? small.first(where: { $0.key == key }) : full, kept.key == key { return kept.image }
         let scale = isSmall ? side! / photo.longSide : 1
-        let image = photo.isRaw ? try develop(photo, raw, scale: scale) : try decode(photo, side: isSmall ? side : nil)
+        let image = photo.isRaw ? try develop(photo, raw, decoder, scale: scale) : try decode(photo, side: isSmall ? side : nil)
         if isSmall { small = small.suffix(1) + [(key, image)] } else { full = (key, image) }
         return image
     }
@@ -58,7 +59,7 @@ struct Negative {
         return CIImage(cgImage: image)
     }
 
-    private mutating func develop(_ photo: Photo, _ layer: Layer?, scale: CGFloat) throws -> CIImage {
+    private mutating func develop(_ photo: Photo, _ layer: Layer?, _ decoder: Decoder?, scale: CGFloat) throws -> CIImage {
         if raw?.url != photo.url {
             guard let filter = CIRAWFilter(imageURL: photo.url) else { throw TsubomiError.notAPhoto(file: photo.name) }
             raw = Raw(url: photo.url, filter: filter, tint: filter.neutralTint, colorNoise: filter.colorNoiseReductionAmount, shadowBias: filter.shadowBias)
@@ -77,7 +78,6 @@ struct Negative {
         // below what macOS advises.
         filter.colorNoiseReductionAmount = max(raw.colorNoise, amount(.noise))
         filter.sharpnessAmount = amount(.rawSharpness)
-        let decoder = layer.hasMacsDecoder ? nil : photo.decoder
         filter.shadowBias = decoder?.shadowBias ?? raw.shadowBias
         filter.linearSpaceFilter = decoder?.lifted(exposure: layer[.exposure])
         // What's brighter than white, for the recovery to bring back.

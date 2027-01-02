@@ -44,9 +44,7 @@ public enum Tool: String, CaseIterable, Identifiable, Sendable {
         case .film: ["None"] + Film.allCases.map(\.code)
         case .crop: Crop.Ratio.allCases.map(\.name)
         case .frame: ["None", "Black", "White"]
-        // What develops it. There's a choice only where a camera has its own.
-        case .raw: ["Camera", "macOS"]
-        case .adjust, .details, .color, .curves, .vignette: []
+        case .raw, .adjust, .details, .color, .curves, .vignette: []
         }
     }
 

@@ -44,4 +44,12 @@ public struct Photo: Equatable, Sendable {
     }
 
     public func rest(of dial: Dial) -> Double { rests[dial] ?? dial.rest }
+
+    /// What it opens with by itself: nothing done to it, and its camera's own
+    /// decoder. Written down from the start, so that a decoder there comes to be
+    /// for some camera changes none of the photos finished without it.
+    public var start: Edits { Edits(decoder: decoder?.name) }
+
+    /// `false` for a decoder that only a newer Tsubomi has.
+    public func canBeDeveloped(with edits: Edits) -> Bool { edits.decoder == nil || edits.decoder == decoder?.name }
 }

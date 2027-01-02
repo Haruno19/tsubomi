@@ -46,7 +46,7 @@ struct SettingsPanel: View {
                 switch layer.tool {
                 case .film: Films(model: model, layer: layer)
                 case .curves: CurveGraph(model: model)
-                case .raw: if let camera = model.photo?.decoder?.name { DecoderRow(model: model, layer: layer, camera: camera) }
+                case .raw: if !model.decoders.isEmpty { DecoderRow(model: model) }
                 default: Choices(model: model, layer: layer)
                 }
             case .tint, .point: EmptyView()
@@ -105,33 +105,30 @@ private struct Choices: View {
 /// the settings it's over.
 private struct DecoderRow: View {
     let model: AppModel
-    let layer: AppModel.Outline.Open
-    /// Whose decoder it is, when it isn't macOS's.
-    let camera: String
     @Environment(\.palette) private var palette
 
-    private func name(of choice: Int) -> String { choice == 0 ? camera : layer.tool.choices[choice] }
+    private func name(of decoder: String?) -> String { decoder ?? "macOS" }
 
     var body: some View {
-        let isFocused = model.focus == .choice
+        let isFocused = model.focus == .choice, chosen = model.edits.decoder
         HStack(spacing: 12) {
             Text("RAW decoder").foregroundStyle(isFocused ? palette.ink : palette.dim).fixedSize()
             Spacer(minLength: 0)
             Menu {
-                Picker("RAW decoder", selection: Binding { layer.choice } set: { model.choose($0) }) {
-                    ForEach(layer.tool.choices.indices, id: \.self) { Text(name(of: $0)).tag($0) }
+                Picker("RAW decoder", selection: Binding { chosen } set: { model.choose(decoder: $0) }) {
+                    ForEach(model.decoders, id: \.self) { Text(name(of: $0)).tag($0) }
                 }
                 .pickerStyle(.inline).labelsHidden()
             } label: {
                 HStack(spacing: 4) {
-                    Text(name(of: layer.choice)).lineLimit(1).truncationMode(.middle)
+                    Text(name(of: chosen)).lineLimit(1).truncationMode(.middle)
                     Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).accessibilityHidden(true)
                 }
                 .foregroundStyle(isFocused ? palette.accent : palette.ink).contentShape(.rect)
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-            .help(layer.choice == 0 ? "macOS's, with this camera's blacks put right" : "As macOS develops it")
-            .accessibilityLabel("RAW decoder").accessibilityValue(name(of: layer.choice))
+            .help(chosen == nil ? "As macOS develops it" : "macOS's, with this camera's blacks put right")
+            .accessibilityLabel("RAW decoder").accessibilityValue(name(of: chosen))
         }
         .font(.system(size: 12.5, weight: isFocused ? .medium : .regular))
         .padding(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))

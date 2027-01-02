@@ -77,8 +77,9 @@ Contains the photo's editing layers, in the order they're drawn, and only the se
 An example with nearly every tool:
 ```json
 {
-  "version": 3,
+  "version": 4,
   "photo": "IMG_1234.RW2",
+  "decoder": "LX5",
   "layers": [
     { "tool": "raw", "values": { "exposure": 0.35, "recovery": 40 } },
     {
@@ -110,8 +111,9 @@ An example with nearly every tool:
 
 | | |
 |---|---|
-| `version` | The format's, for compatibility, currently `3`, which brought hidden layers, and masks with many shapes. `2` had at most one, in a `shape` on its own, and is still read. A Tsubomi that only knows older ones says so and doesn't open it |
+| `version` | The format's, for compatibility: `4` with a `decoder`, and `3` without, which brought hidden layers, and masks with many shapes. `2` had at most one, in a `shape` on its own, and is still read. A Tsubomi that only knows older ones says so and doesn't open it |
 | `photo` | The photo's name in the package. Never an external path |
+| `decoder` | For a RAW photo, the camera whose decoder develops it. `LX5`, the Panasonic Lumix LX5, is the only one so far, and only for its own photos. Missing for macOS's |
 | `layers` | From the first drawn to the last. `raw` comes first, `crop` after the others and `frame` last, at most one of each. The rest can be there many times, in any order |
 
 Each layer has its `tool`, and whichever of these it needs:
@@ -120,7 +122,7 @@ Each layer has its `tool`, and whichever of these it needs:
 |---|---|
 | `isHidden` | `true` for a layer that's kept but left out of the photo. Missing otherwise |
 | `values` | Its settings, by name. One that's missing is at rest |
-| `choice` | The film, the crop's ratio, the frame's color or the RAW decoder. Missing for no film, a free crop, no frame or the camera's own decoder |
+| `choice` | The film, the crop's ratio or the frame's color. Missing for no film, a free crop or no frame |
 | `tints` | For `color`: `[x, y]` for `shadows`, `midtones` and `highlights`, a point on the color wheel, `x` to the right and `y` up. `[0, 0]` is the middle and no tint, 1 away is the edge. Red is to the right, and the hues go round counterclockwise |
 | `curve` | For `curves`, the RGB one, for the three colors together: its points from the left, as `x,y` pairs in one string, from how light a tone is to how light it becomes, 0 for black and 1 for white. There are at least two, and before the first and after the last it's level. Missing when it's straight |
 | `channels` | For `curves`: the same for `red`, `green` and `blue` on their own, which come before the `curve`, and for `luminance`, which comes after it and keeps the colors as they are |
@@ -135,7 +137,7 @@ The settings, and where they rest:
 
 | Tool | `values` | `choice` |
 |---|---|---|
-| `raw` | `exposure` −3 to 3 stops · `recovery` 0 to 100 · `kelvin` 2000 to 12000, `noise` and `rawSharpness` 0 to 100, which rest at the photo's own · `tint` ±100 | `macOS`, for its decoder where the camera has one of its own |
+| `raw` | `exposure` −3 to 3 stops · `recovery` 0 to 100 · `kelvin` 2000 to 12000, `noise` and `rawSharpness` 0 to 100, which rest at the photo's own · `tint` ±100 | |
 | `adjust` | `brightness` `contrast` `saturation` `ambiance` `highlights` `shadows` `temperature`, all ±100 | |
 | `details` | `structure` ±100 · `sharpness` 0 to 100 | |
 | `color` | `balance` ±100 | |

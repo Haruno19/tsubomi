@@ -123,9 +123,6 @@ public struct Layer: Identifiable, Equatable, Sendable {
     /// From -1 to 1, or from 0.
     public func amount(_ dial: Dial) -> Double { self[dial] / 100 }
 
-    /// Chosen over the camera's own, for a RAW file that has one.
-    public var hasMacsDecoder: Bool { tool == .raw && choice > 0 }
-
     /// None when there's only grain.
     public var film: Film? { tool == .film && choice > 0 ? Film.allCases[choice - 1] : nil }
 
@@ -173,7 +170,7 @@ public struct Layer: Identifiable, Equatable, Sendable {
             if ratio != .free { words.append(crop.isSideways ? ratio.sidewaysName : ratio.name) } else if crop.rect != Crop.whole { words.append("Free") }
             if crop.turns != 0 { words.append("Turned \(crop.turns == 3 ? "\u{2212}90" : "\(crop.turns * 90)")°") }
         } else if choice > 0 {
-            words.append((tool == .raw ? "Decoder " : "") + (film?.name ?? tool.choices[choice]))
+            words.append(film?.name ?? tool.choices[choice])
         }
         for channel in Curve.Channel.allCases {
             let curve = self[channel], moved = curve.points.indices.filter(curve.isMoved).map { curve.points[$0].tones }
@@ -199,9 +196,13 @@ extension CGPoint {
 /// Everything done to a photo, in the order it's done.
 public struct Edits: Equatable, Sendable {
     public private(set) var layers: [Layer]
+    /// What a RAW file is developed with, by its camera's name; `nil` is macOS's.
+    /// Not in the Raw layer: it's what the photo is read with, there before
+    /// anything is done to it and when all of that is taken away.
+    public var decoder: String?
 
-    public init(_ layers: [Layer] = []) {
-        self.layers = []
+    public init(_ layers: [Layer] = [], decoder: String? = nil) {
+        (self.layers, self.decoder) = ([], decoder)
         // One by one, so that whatever order they come in they end in theirs.
         for layer in layers where layer.tool.isLayer || !self.layers.contains(where: { $0.tool == layer.tool }) { insert(layer) }
     }

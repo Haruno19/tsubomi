@@ -12,7 +12,7 @@ struct ProjectFileTests {
 
     /// Everything there is to save.
     private var full: Edits {
-        var raw = Layer(.raw, choice: 1), adjust = Layer(.adjust), color = Layer(.color), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3), vignette = Layer(.vignette, [.vignette: -40]), curves = Layer(.curves)
+        var raw = Layer(.raw), adjust = Layer(.adjust), color = Layer(.color), crop = Layer(.crop, choice: 3), frame = Layer(.frame, choice: 2), film = Layer(.film, [.strength: 60, .grainOpacity: 12], choice: 3), vignette = Layer(.vignette, [.vignette: -40]), curves = Layer(.curves)
         curves[.all] = Curve([CGPoint(x: 0, y: 0.05), CGPoint(x: 0.3333, y: 0.4), CGPoint(x: 1, y: 0.96)])!
         curves[.blue] = Curve([CGPoint(x: 0, y: 0.1), CGPoint(x: 1, y: 1)])!
         curves[.luminance] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 0.6, y: 0.5), CGPoint(x: 1, y: 1)])!
@@ -32,12 +32,12 @@ struct ProjectFileTests {
         crop.crop.turns = 1
         crop.crop.rect = CGRect(x: 0.1, y: 0, width: 1 / 3, height: 1)
         frame.set(.width, to: 14)
-        return Edits([raw, adjust, curves, color, film, vignette, crop, frame])
+        return Edits([raw, adjust, curves, color, film, vignette, crop, frame], decoder: "LX5")
     }
 
     @Test func comesBackAsItWas() throws {
         let edits = full, back = try ProjectFile.decode(ProjectFile.encode(edits, of: "a.jpg"), named: "a").edits
-        #expect(back.layers.count == 8)
+        #expect(back.layers.count == 8 && back.decoder == "LX5")
         for (a, b) in zip(edits.layers, back.layers) {
             #expect(a.tool == b.tool && a.values == b.values && a.choice == b.choice && a.tints == b.tints && a.mask == b.mask && a.crop == b.crop && a.center == b.center && a.curves == b.curves && a.isHidden == b.isHidden)
         }
@@ -113,6 +113,15 @@ struct ProjectFileTests {
             let dials = tool.items.compactMap { if case .dial(let dial) = $0 { dial.rawValue } else { nil } }
             #expect(named == Set(dials + tool.choices.dropFirst()).subtracting([tool.rawValue]), "\(tool.rawValue)")
         }
+    }
+
+    /// One that names its decoder is for a Tsubomi that has them. The others,
+    /// and all from before, have macOS's, and nothing else to keep them from
+    /// the last one.
+    @Test func onlyADecoderNeedsANewerTsubomi() throws {
+        func version(_ edits: Edits) throws -> Int? { try (JSONSerialization.jsonObject(with: ProjectFile.encode(edits, of: "a.RW2")) as? [String: Any])?["version"] as? Int }
+        #expect(try version(full) == 4 && version(Edits(full.layers)) == 3)
+        #expect(try ProjectFile.decode(Data(#"{"version": 3, "layers": [{"tool": "raw", "values": {"exposure": 1}}]}"#.utf8), named: "a").edits.decoder == nil)
     }
 
     /// A mask had one shape at most.

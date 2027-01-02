@@ -563,25 +563,45 @@ struct ImagingTests {
     }
 
     /// A camera with a decoder of its own starts with it, and has macOS's when
-    /// that's chosen, as every other camera always does.
+    /// that's chosen or nothing is said, as every other camera always does.
     @Test func aCameraHasItsDecoder() async throws {
         let other = try Photo(url: Samples.dng(in: Samples.folder())), lx5 = try Photo(url: Samples.dng(camera: "DMC-LX5", in: Samples.folder()))
-        #expect(other.decoder == nil && lx5.decoder?.name == "LX5")
+        #expect(other.start.decoder == nil && lx5.start.decoder == "LX5" && lx5.start.layers.isEmpty)
+        #expect(lx5.canBeDeveloped(with: lx5.start) && lx5.canBeDeveloped(with: Edits()) && !lx5.canBeDeveloped(with: Edits(decoder: "LX9")) && !other.canBeDeveloped(with: lx5.start))
         // The same in every other way, and the last look of one darkroom at a time.
         let darkrooms = [Darkroom(), Darkroom()]
-        func dark(_ index: Int, _ photo: Photo, _ layer: Layer) async throws -> [Double] {
-            let curves = Layer(.curves), tone = try await darkrooms[index].tone(of: photo, Edits([layer, curves]), under: curves.id, at: CGPoint(x: 0.12, y: 0.5))
+        func dark(_ index: Int, _ photo: Photo, _ layer: Layer, _ decoder: String?) async throws -> [Double] {
+            let curves = Layer(.curves), tone = try await darkrooms[index].tone(of: photo, Edits([layer, curves], decoder: decoder), under: curves.id, at: CGPoint(x: 0.12, y: 0.5))
             return try [Curve.Channel.red, .green, .blue].map { try #require(tone)[$0] }
         }
         func far(_ a: [Double], _ b: [Double]) -> Double { zip(a, b).map { abs($0 - $1) }.max()! }
         for exposure in [0.0, 1] {
-            let own = Layer(.raw, [.exposure: exposure]), macs = Layer(.raw, [.exposure: exposure], choice: 1)
-            let plain = try await dark(0, other, own), better = try await dark(1, lx5, own)
+            let raw = Layer(.raw, [.exposure: exposure])
+            let plain = try await dark(0, other, raw, nil), better = try await dark(1, lx5, raw, "LX5")
             #expect(better[1] > plain[1] + 0.01, "\(plain) \(better)")
-            #expect(far(try await dark(1, lx5, macs), plain) < 0.002)
-            #expect(far(try await dark(0, other, macs), plain) < 0.002)
+            #expect(far(try await dark(1, lx5, raw, nil), plain) < 0.002)
             // The filter is used again: nothing set once may stay set.
-            #expect(far(try await dark(1, lx5, own), better) < 0.002)
+            #expect(far(try await dark(1, lx5, raw, "LX5"), better) < 0.002)
+        }
+    }
+
+    /// Seen without its edits, or with Raw hidden or held aside, a photo is
+    /// still read by the decoder that was chosen.
+    @Test func comparingKeepsTheDecoder() async throws {
+        let photo = try Photo(url: Samples.dng(camera: "DMC-LX5", in: Samples.folder()))
+        var raw = Layer(.raw, [.exposure: 1])
+        func dark(_ edits: Edits, _ look: Darkroom.Look = .edited) async throws -> [Int] {
+            var request = Darkroom.Request(edits)
+            request.look = look
+            return Pixels(try await Darkroom().print(photo, request).image)[0.12, 0.5]
+        }
+        let own = try await dark(Edits(decoder: "LX5")), macs = try await dark(Edits())
+        #expect(Pixels.far(own, macs) > 2, "\(own) \(macs)")
+        for (decoder, plain) in [("LX5", own), (nil, macs)] {
+            for look in [Darkroom.Look.original, .sameCrop, .without(raw.id)] { #expect(try await dark(Edits([raw], decoder: decoder), look) == plain) }
+            raw.isHidden = true
+            #expect(try await dark(Edits([raw], decoder: decoder)) == plain)
+            raw.isHidden = false
         }
     }
 }

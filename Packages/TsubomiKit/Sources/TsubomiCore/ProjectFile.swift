@@ -16,8 +16,10 @@ import AppKit
 public actor ProjectFile {
     /// 2 since there are curves and masks have shapes, 3 since a mask has many
     /// and layers can be hidden: an older Tsubomi would leave those out, and
-    /// the layer would be everywhere, or there when it shouldn't.
-    private static let version = 3
+    /// the layer would be everywhere, or there when it shouldn't. 4 with a
+    /// decoder, or the photo would be developed another way; without one it's
+    /// still 3, which the last Tsubomi opens.
+    private static let version = 4
     private static let edits = "edits.json"
     public static let pathExtension = "tsubomi"
 
@@ -102,7 +104,7 @@ public actor ProjectFile {
     static func encode(_ edits: Edits, of photo: String) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        return try encoder.encode(Text(version: version, photo: photo, layers: edits.kept.layers.map(Entry.init)))
+        return try encoder.encode(Text(version: edits.decoder == nil ? 3 : version, photo: photo, decoder: edits.decoder, layers: edits.kept.layers.map(Entry.init)))
     }
 
     static func decode(_ data: Data, named name: String) throws -> (edits: Edits, photo: String?) {
@@ -111,7 +113,7 @@ public actor ProjectFile {
             let version = try decoder.decode(Version.self, from: data).version
             guard version <= Self.version else { throw TsubomiError.newerProject(file: name) }
             let text = try decoder.decode(Text.self, from: data)
-            return try (Edits(text.layers.map { try $0.layer() }), text.photo)
+            return try (Edits(text.layers.map { try $0.layer() }, decoder: text.decoder), text.photo)
         } catch let error as TsubomiError {
             throw error
         } catch {
@@ -120,7 +122,7 @@ public actor ProjectFile {
     }
 
     private struct Version: Decodable { var version: Int }
-    private struct Text: Codable { var version: Int, photo: String?, layers: [Entry] }
+    private struct Text: Codable { var version: Int, photo: String?, decoder: String?, layers: [Entry] }
     private struct Unknown: Error {}
 
     /// A layer as it's written: names instead of numbers, and only what was
