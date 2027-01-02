@@ -46,6 +46,25 @@ struct ImagingTests {
         }
     }
 
+    /// A color beyond sRGB has less than nothing of the others. Contrast leaves
+    /// that as it is, or the most vivid colors would be the ones it dulls.
+    @Test func contrastKeepsVividColors() throws {
+        let space = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!, context = CIContext(options: [.workingFormat: CIFormat.RGBAf])
+        func light(_ image: CIImage) -> [Float] {
+            var pixel = [Float](repeating: 0, count: 4)
+            context.render(image, toBitmap: &pixel, rowBytes: 16, bounds: CGRect(x: 32, y: 32, width: 1, height: 1), format: .RGBAf, colorSpace: space)
+            return pixel
+        }
+        // Display P3's own green.
+        let green = CIImage(color: CIColor(red: 0, green: 0.8, blue: 0, colorSpace: CGColorSpace(name: CGColorSpace.displayP3)!)!).cropped(to: CGRect(x: 0, y: 0, width: 64, height: 64)), before = light(green)
+        #expect(before[0] < -0.1 && before[2] < -0.03)
+        for contrast in [30.0, 100] {
+            let after = light(Kernels.shared.apply(Layer(.adjust, [.contrast: contrast]), to: green))
+            #expect(abs(after[0] - before[0]) < 0.002 && abs(after[2] - before[2]) < 0.002, "\(contrast): \(before) \(after)")
+            #expect(after[1] > before[1] + 0.02)
+        }
+    }
+
     /// Greys, and what a curve through these points makes of them.
     @Test func aCurveSaysHowLight() async throws {
         let greys = [13, 64, 128, 191, 242], photo = try Photo(url: Samples.write(Samples.stripes(greys.map { [$0, $0, $0] }), "greys.png", in: Samples.folder()))

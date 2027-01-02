@@ -143,7 +143,8 @@ struct Kernels: Sendable {
         c = seen(c);
         c = sign(c) * pow(abs(c), exp2(-brightness * 0.9));
         float3 curved = select(1 - 2 * (1 - c) * (1 - c), 2 * c * c, c < 0.5);
-        curved = select(curved, c, c > 1);
+        // Past white and below black, where there's only more of the same color.
+        curved = select(curved, c, c < 0 || c > 1);
         c = contrast > 0 ? mix(c, curved, contrast) : mix(c, float3(0.5), -contrast * 0.55);
         c = mix(float3(luma(c)), c, max(0.0, 1 + saturation + ambiance * 0.3));
         return float4(light(c), s.a);
