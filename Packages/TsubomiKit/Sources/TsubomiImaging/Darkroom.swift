@@ -31,9 +31,18 @@ public actor Darkroom {
 
     public enum Look: Equatable, Sendable {
         case edited
+        /// With all of its edits but one layer, to see what that does.
+        case without(Layer.ID)
         /// Without its edits the photo keeps its shape, so nothing jumps.
         case sameCrop
         case original
+
+        var hasEdits: Bool {
+            switch self {
+            case .edited, .without: true
+            case .sameCrop, .original: false
+            }
+        }
     }
 
     public struct Request: Equatable, Sendable {
@@ -120,13 +129,13 @@ public actor Darkroom {
     }
 
     private func source(_ photo: Photo, _ request: Request, side: CGFloat?) throws -> CIImage {
-        try negative.image(of: photo, raw: request.look == .edited ? request.edits[.raw].flatMap { Self.shows($0, in: request) ? $0 : nil } : nil, side: side)
+        try negative.image(of: photo, raw: request.look.hasEdits ? request.edits[.raw].flatMap { Self.shows($0, in: request) ? $0 : nil } : nil, side: side)
     }
 
     /// A hidden layer is there only while it's being worked on: its mask made,
     /// or its crop pulled.
     private static func shows(_ layer: Layer, in request: Request) -> Bool {
-        !layer.isHidden || layer.id == request.painting || layer.tool == .crop && request.isCropping
+        request.look != .without(layer.id) && (!layer.isHidden || layer.id == request.painting || layer.tool == .crop && request.isCropping)
     }
 
     private static func scaled(_ image: CIImage, by scale: Double) -> CIImage {
@@ -154,8 +163,8 @@ public actor Darkroom {
             switch layer.tool {
             case .raw: break
             case .crop: if request.painting == nil { image = crop(image, layer, isCut: !request.isCropping) }
-            case .frame: if request.painting == nil, !request.isCropping, request.look == .edited { image = frame(image, layer) }
-            case .adjust, .curves, .details, .color, .film, .vignette: if request.look == .edited { image = apply(layer, to: image, showsMask: layer.id == request.painting) }
+            case .frame: if request.painting == nil, !request.isCropping, request.look.hasEdits { image = frame(image, layer) }
+            case .adjust, .curves, .details, .color, .film, .vignette: if request.look.hasEdits { image = apply(layer, to: image, showsMask: layer.id == request.painting) }
             }
         }
         return image

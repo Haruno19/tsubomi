@@ -74,7 +74,7 @@ The five Snapseed has: RGB, for the three colors together; red, green and blue, 
 - The accent is ochre, a gold: `#D9A441` on black, `#8F6414` on white, where the lighter one couldn't be read.
 - The tools are marked with **kanji** (生 切 調 曲 細 色 銀 陰 枠) or with **icons**, always beside their names.
 - The background is black or white, and the panels go with it.
-- Hold a key to see the photo without its edits, still cropped and turned; with Shift, the whole original.
+- Hold a key to see the photo without its edits, still cropped and turned; with Shift, the whole original; with Option, only without the layer that's open. Not with ⌘, which is Spotlight's.
 
 ### Settings on their lines
 
@@ -115,6 +115,7 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 | `H` | Hide the layer, or show it |
 | `⌫` | Delete the layer; while drawing a mask's gradients or circles, only the one being set |
 | Space, `⇧`Space | While held: without edits, the original |
+| `⌥`Space | While held: without the open layer, and with all the others |
 | `B` | Black or white background |
 | `⌥⌘1` `⌥⌘2` | Docked, floating |
 | `⌘0` | All in view; again, as large as the window takes |

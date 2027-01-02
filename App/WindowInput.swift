@@ -80,7 +80,9 @@ final class WindowInput {
             switch event.specialKey {
             case .upArrow: model.step(layer: 1)
             case .downArrow: model.step(layer: -1)
-            default: return false
+            default:
+                guard character == " " else { return false }
+                if let selected = model.selected { model.look(.without(selected)) }
             }
             return true
         }
@@ -96,7 +98,10 @@ final class WindowInput {
         case .carriageReturn, .enter: if model.selected != nil { model.close() } else { return false }
         default:
             switch character {
-            case " ": model.look(isShifted ? .original : .sameCrop)
+            case " ":
+                // Option let go a moment before the space bar: it's still that.
+                if event.isARepeat, case .without = model.look { break }
+                model.look(isShifted ? .original : .sameCrop)
             case "b": model.toggleBackground()
             case "m": model.mask(with: .brush)
             case "l": model.mask(with: .linear)

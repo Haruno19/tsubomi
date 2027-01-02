@@ -40,7 +40,7 @@ struct PhotoView: View {
                     }
                     if isCurrent, model.readsTones { ToneReader(model: model, frame: frame, pointer: $pointer) }
                     if model.look != .edited {
-                        Text(model.look == .original ? "Original" : "Without edits").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white)
+                        Text(lookName).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white)
                             .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.55), in: .capsule)
                             .position(x: framing.clear.midX, y: max(frame.minY, framing.clear.minY) + 24)
                     }
@@ -69,6 +69,15 @@ struct PhotoView: View {
                         .offset(x: closeUp.region.minX * size.width, y: closeUp.region.minY * size.height)
                 }
             }
+    }
+
+    private var lookName: String {
+        switch model.look {
+        case .edited: ""
+        case .without: "Without \(model.outline.open?.tool.name ?? "the layer")"
+        case .sameCrop: "Without edits"
+        case .original: "Original"
+        }
     }
 
     // MARK: Gestures

@@ -324,6 +324,23 @@ struct ImagingTests {
         #expect(Pixels.far(Pixels(try await Darkroom().print(photo, request).image)[0.5, 0.05], before[0.5, 0.05]) > 20)
     }
 
+    /// Held aside, one layer is gone and the rest are as they were, whichever
+    /// it is and even while it's being masked.
+    @Test func oneLayerCanBeHeldAside() async throws {
+        let photo = try photo()
+        var adjust = Layer(.adjust, [.brightness: 60]), crop = Layer(.crop)
+        adjust.mask = Mask(.circle(Mask.Circle(center: CGPoint(x: 0.5, y: 0.5), radius: 0.3)))
+        crop.crop.rect = CGRect(x: 0.25, y: 0, width: 0.75, height: 1)
+        let layers = [adjust, Layer(.vignette, [.vignette: -70]), crop, Layer(.frame, [.width: 40], choice: 2)]
+        for aside in layers {
+            let held = try await print(photo, layers) { $0.look = .without(aside.id) }, without = try await print(photo, layers.filter { $0.id != aside.id })
+            #expect(held.width == without.width && held.height == without.height, "\(aside.tool)")
+            for x in stride(from: 0.05, to: 1, by: 0.1) { for y in stride(from: 0.05, to: 1, by: 0.1) { #expect(Pixels.far(held[x, y], without[x, y]) <= 1, "\(aside.tool)") } }
+        }
+        let masked = try await print(photo, [adjust]) { ($0.look, $0.painting) = (.without(adjust.id), adjust.id) }, before = try Pixels(photo.url)
+        for (x, y) in corners { #expect(Pixels.far(masked[x, y], before[x, y]) <= 1) }
+    }
+
     @Test func aMaskSaysWhere() async throws {
         let photo = try photo()
         var layer = Layer(.adjust, [.brightness: 80])
