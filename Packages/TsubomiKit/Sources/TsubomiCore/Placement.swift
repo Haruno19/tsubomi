@@ -14,6 +14,8 @@ public struct Placement: Equatable, Sendable {
 
     private var onward = matrix_identity_double3x3
     private var back = matrix_identity_double3x3
+    /// What the frame goes around, of all that's shown.
+    private var inside = Crop.whole
 
     /// - Parameter aspect: the photo's width over its height, standing upright.
     public init(_ edits: Edits, aspect: Double) {
@@ -44,6 +46,7 @@ public struct Placement: Equatable, Sendable {
         if let layer = edits[.frame], !layer.isHidden, layer.choice > 0 {
             let width = size.max() * layer.amount(.width) * Self.widestFrame
             onward = Self.move(SIMD2(width, width)) * onward
+            inside = CGRect(x: width / (size.x + 2 * width), y: width / (size.y + 2 * width), width: size.x / (size.x + 2 * width), height: size.y / (size.y + 2 * width))
             size += 2 * width
         }
         onward = Self.scale(1 / size) * onward
@@ -54,6 +57,10 @@ public struct Placement: Equatable, Sendable {
     public func shown(_ point: CGPoint) -> CGPoint { Self.apply(onward, point) }
     /// Which point of the photo is shown there.
     public func photo(_ point: CGPoint) -> CGPoint { Self.apply(back, point) }
+
+    /// The same, and `nil` over the frame or past the picture: the photo may go
+    /// on under there, cut away, but it isn't what's seen.
+    public func seen(at point: CGPoint) -> CGPoint? { inside.contains(point) ? photo(point) : nil }
 
     private static func apply(_ matrix: double3x3, _ point: CGPoint) -> CGPoint {
         let to = matrix * SIMD3(point.x, point.y, 1)

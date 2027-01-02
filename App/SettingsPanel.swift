@@ -394,6 +394,7 @@ private struct CurveGraph: View {
                     }
                 }
                 Rectangle().strokeBorder(palette.rule, lineWidth: 1)
+                ToneMarks(model: model)
                 ForEach(curve.points.indices, id: \.self) { index in
                     Circle().fill(index == chosen ? palette.accent : palette.color(of: model.channel)).strokeBorder(palette.surface, lineWidth: 2).frame(width: 12, height: 12)
                         .accessibilityElement()
@@ -411,6 +412,7 @@ private struct CurveGraph: View {
             .contentShape(Rectangle().inset(by: -Tune.pointReach / 2))
             .gesture(DragGesture(minimumDistance: 0).onChanged(drag).onEnded { _ in hold = nil })
             .simultaneousGesture(SpatialTapGesture(count: 2).onEnded { tap in point(near: tap.location).map(model.reset) })
+            ToneText(model: model)
             HStack {
                 Text(chosen.map(name) ?? "").foregroundStyle(palette.dim)
                 Spacer()
@@ -444,5 +446,55 @@ private struct CurveGraph: View {
         if isCaught { to.y = to.x }
         model.change { $0[model.channel].move(point, to: to) }
         if isCaught, old.x != old.y { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+    }
+}
+
+/// Where the tone under the pointer is on the chosen curve: each of the three
+/// colors on the one they share. By itself, as what says it in numbers is, so
+/// that moving over the photo doesn't draw the curves again.
+private struct ToneMarks: View {
+    let model: AppModel
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let tone = model.tone, channel = model.channel, curve = model.curve
+        Canvas { canvas, size in
+            guard let tone else { return }
+            for source in channel.sources {
+                let x = tone[source], at = CGPoint(x: x * size.width, y: (1 - curve.value(at: x)) * size.height), color = GraphicsContext.Shading.color(palette.color(of: source))
+                canvas.stroke(Path { $0.move(to: CGPoint(x: at.x, y: size.height)); $0.addLine(to: at) }, with: color, lineWidth: 1)
+                let dot = CGRect(x: at.x, y: at.y, width: 0, height: 0).insetBy(dx: -Tune.toneMark / 2, dy: -Tune.toneMark / 2)
+                canvas.fill(Path(ellipseIn: dot.insetBy(dx: -1, dy: -1)), with: .color(palette.surface))
+                canvas.fill(Path(ellipseIn: dot), with: color)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The color under the pointer, as the curve is given it. Its line is always
+/// there, or what's below would jump as the pointer comes and goes.
+private struct ToneText: View {
+    let model: AppModel
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let tone = model.tone {
+                ForEach(Curve.Channel.all.sources + (model.channel == .luminance ? [.luminance] : []), id: \.self) { channel in
+                    HStack(spacing: 4) {
+                        Text(channel.name.prefix(1)).foregroundStyle(palette.color(of: channel))
+                        Text("\(Int((tone[channel] * 100).rounded()))").monospacedDigit().frame(width: Tune.toneNumber, alignment: .leading)
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel(channel.name)
+                    .accessibilityValue("\(Int((tone[channel] * 100).rounded()))")
+                }
+            } else {
+                Text(" ")
+            }
+        }
+        .font(.system(size: 12.5))
     }
 }

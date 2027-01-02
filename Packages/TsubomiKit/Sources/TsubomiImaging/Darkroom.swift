@@ -176,6 +176,57 @@ public actor Darkroom {
         return blend.outputImage?.cropped(to: back.extent) ?? image
     }
 
+    // MARK: Reading
+
+    /// Of a place in the photo: how much red, green and blue, and how light it
+    /// is, from 0 to 1 as a curve's line has them.
+    public struct Tone: Equatable, Sendable {
+        private var levels: [Curve.Channel: Double]
+
+        /// Written as in sRGB, and not yet cut off at black and white: how light
+        /// it is comes from before that, as in the kernels.
+        init(_ color: SIMD3<Double>) {
+            func cut(_ level: Double) -> Double { min(max(level, 0), 1) }
+            levels = [.red: cut(color.x), .green: cut(color.y), .blue: cut(color.z), .luminance: cut((color * SIMD3(0.2126, 0.7152, 0.0722)).sum())]
+        }
+
+        public subscript(channel: Curve.Channel) -> Double { levels[channel] ?? 0 }
+    }
+
+    /// Around a place, of the photo's long side: enough for noise and grain to
+    /// even out. And in pixels, for a small photo.
+    private static let toneReach: CGFloat = 0.002
+    private static let leastToneReach: CGFloat = 2
+
+    /// What a layer is given at a place in the finished picture, from 0 to 1
+    /// from its top left. `nil` where there's no photo.
+    public func tone(of photo: Photo, _ edits: Edits, under layer: Layer.ID, at place: CGPoint) throws -> Tone? {
+        guard let point = Placement(edits, aspect: photo.size.width / photo.size.height).seen(at: place) else { return nil }
+        let image = try given(to: layer, photo, edits), extent = image.extent
+        let reach = max(Self.leastToneReach, max(extent.width, extent.height) * Self.toneReach)
+        let center = CGPoint(x: extent.minX + point.x * extent.width, y: extent.maxY - point.y * extent.height)
+        let colors = written(image, CGRect(x: center.x - reach, y: center.y - reach, width: reach * 2, height: reach * 2).integral.intersection(extent))
+        return colors.isEmpty ? nil : Tone(colors.reduce(.zero, +) / Double(colors.count))
+    }
+
+    /// The photo with only the layers below one. The crop and the frame come
+    /// after them all, so it's whole.
+    private func given(to layer: Layer.ID, _ photo: Photo, _ edits: Edits) throws -> CIImage {
+        turn(to: photo)
+        let request = Request(edits.below(layer))
+        return try finish(source(photo, request, side: Self.previewSide), request)
+    }
+
+    /// Every pixel's color as a curve takes it: see `encoded` in the kernels,
+    /// which is what this color space does, past black and white too.
+    private func written(_ image: CIImage, _ part: CGRect) -> [SIMD3<Double>] {
+        guard part.width >= 1, part.height >= 1 else { return [] }
+        let width = Int(part.width), height = Int(part.height)
+        var pixels = [SIMD4<Float>](repeating: .zero, count: width * height)
+        pixels.withUnsafeMutableBytes { context.render(image, toBitmap: $0.baseAddress!, rowBytes: width * MemoryLayout<SIMD4<Float>>.stride, bounds: part, format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.extendedSRGB)) }
+        return pixels.map { SIMD3(Double($0.x), Double($0.y), Double($0.z)) }
+    }
+
     // MARK: Placement
 
     /// Quarter turns, then perspective, then the small turn. The photo is

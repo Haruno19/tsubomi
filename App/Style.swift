@@ -42,6 +42,10 @@ enum Tune {
     static let wheel: CGFloat = 104
     /// How near a curve's point takes hold of it.
     static let pointReach: CGFloat = 13
+    /// What marks the tone under the pointer on a curve, smaller than a point,
+    /// and the room for its number, up to 100.
+    static let toneMark: CGFloat = 6
+    static let toneNumber: CGFloat = 24
     static let paneRadius: CGFloat = 16
 
     /// As tall as the title bar, so the traffic lights are in its middle.

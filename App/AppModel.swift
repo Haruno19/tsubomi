@@ -74,6 +74,8 @@ extension UTType {
     /// For a point on the photo's canvas, which goes on behind them when they float.
     func isUnderPanel(_ point: CGPoint) -> Bool {
         let point = CGPoint(x: loupe.canvas.minX + point.x, y: loupe.canvas.minY + point.y)
+        // Floating, the bars lie on the canvas too.
+        if config.panels == .floating, point.y < loupe.canvas.minY + Tune.strip - Tune.barInset || point.y > loupe.canvas.maxY - Tune.barInset - Tune.floatingTools { return true }
         return outline.open != nil && settingsFrame.contains(point) || showsLayers && outline.hasLayers && layersFrame.contains(point)
     }
 
@@ -367,6 +369,7 @@ extension UTType {
 
     /// Draws what's wanted now, skipping whatever there was no time for.
     func draw() {
+        read()
         isStale = true
         guard !isDrawing else { return }
         isDrawing = true
@@ -630,6 +633,43 @@ extension UTType {
         note()
         change { $0[channel].reset(point) }
         if let focus, !items.contains(focus) { self.focus = items.last }
+    }
+
+    /// What the curve on the graph is given where the pointer is on the photo.
+    private(set) var tone: Darkroom.Tone?
+    /// Of the picture as it's shown, from 0 to 1.
+    @ObservationIgnored private var pointed: CGPoint?
+    @ObservationIgnored private var isReading = false
+    @ObservationIgnored private var isUnread = false
+
+    /// Only with the graph there to see it on, and the picture as it will be.
+    var readsTones: Bool { outline.open?.tool == .curves && !isMasking && look == .edited }
+
+    func point(at place: CGPoint?) {
+        guard place != pointed else { return }
+        pointed = place
+        read()
+    }
+
+    /// Reads what's under the pointer now, skipping wherever there was no time
+    /// for, as `draw` does.
+    private func read() {
+        isUnread = true
+        guard !isReading else { return }
+        isReading = true
+        Task {
+            while isUnread {
+                isUnread = false
+                // Another photo being opened has the darkroom for itself.
+                guard readsTones, opening == nil, let photo, let selected, let pointed else {
+                    if tone != nil { tone = nil }
+                    continue
+                }
+                let new = try? await darkroom.tone(of: photo, edits, under: selected, at: pointed)
+                if self.photo == photo, self.selected == selected, tone != new { tone = new }
+            }
+            isReading = false
+        }
     }
 
     // MARK: Crop

@@ -42,6 +42,7 @@ The five Snapseed has: RGB, for the three colors together; red, green and blue, 
 - Between two points it never goes past either, so lifting the midtones doesn't cut off the highlights.
 - One line is chosen at a time, and the others show behind it in their colors once they aren't straight.
 - The points are chosen and moved with the arrows and with two fingers, as settings are.
+- With the pointer on the photo, the panel says what color is under it: red, green and blue from 0 to 100, and the luminance with its curve. It's marked on the chosen curve too. It's what the curve is given, with only the layers below it, and not what's on screen; the average of a small area, so that grain doesn't make it jump.
 
 ## Layers
 

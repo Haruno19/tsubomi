@@ -220,6 +220,13 @@ public struct Edits: Equatable, Sendable {
         return kept
     }
 
+    /// What's done before a layer, which is all it's given.
+    public func below(_ id: Layer.ID) -> Edits {
+        var below = self
+        below.layers = Array(layers.prefix { $0.id != id })
+        return below
+    }
+
     /// The layer to open for a tool: the one there is if there can be only
     /// one, or a new one over the others.
     public mutating func layer(for tool: Tool) -> Layer.ID {

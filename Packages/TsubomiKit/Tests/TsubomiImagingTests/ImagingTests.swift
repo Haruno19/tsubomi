@@ -97,6 +97,62 @@ struct ImagingTests {
         #expect(Pixels.far(darker[0.9, 0.5], [0, 0, 0]) <= 1, "what's too dark is black, and not blue")
     }
 
+    private func far(_ tone: Darkroom.Tone?, _ color: [Int]) -> Double {
+        guard let tone else { return .infinity }
+        let c = color.map { Double($0) / 255 }, wanted = [Curve.Channel.red: c[0], .green: c[1], .blue: c[2], .luminance: 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]]
+        return wanted.map { abs(tone[$0] - $1) }.max()!
+    }
+
+    /// Flat colors, read wherever the crop, a turn and the frame leave them.
+    @Test func aToneIsReadWhereItsSeen() async throws {
+        let colors = [[60, 120, 200], [128, 128, 128], [220, 90, 30]], photo = try Photo(url: Samples.write(Samples.stripes(colors), "colors.png", in: Samples.folder())), darkroom = Darkroom()
+        var curves = Layer(.curves), turned = Layer(.crop), cut = Layer(.crop)
+        curves[.all] = Curve([CGPoint(x: 0, y: 0.3), CGPoint(x: 1, y: 0.6)])!
+        turned.crop.turn(clockwise: true)
+        cut.crop.rect = CGRect(x: 1 / 3.0, y: 0, width: 2 / 3.0, height: 1)
+        func read(_ layers: [Layer], _ x: Double, _ y: Double) async throws -> Darkroom.Tone? { try await darkroom.tone(of: photo, Edits([curves] + layers), under: curves.id, at: CGPoint(x: x, y: y)) }
+        for (index, color) in colors.enumerated() {
+            let along = (Double(index) + 0.5) / 3
+            #expect(far(try await read([], along, 0.5), color) < 0.006)
+            // With the clock, the left goes to the top.
+            #expect(far(try await read([turned], 0.5, along), color) < 0.006)
+            // A tenth of the long side all around: 30 pixels of 360 by 160.
+            #expect(far(try await read([Layer(.frame, [.width: 40], choice: 1)], (30 + along * 300) / 360, 0.5), color) < 0.006)
+        }
+        for (x, index) in [(0.25, 1), (0.75, 2)] { #expect(far(try await read([cut], x, 0.5), colors[index]) < 0.006) }
+        // What was cut away goes on under the frame, and isn't read there.
+        let frame = Layer(.frame, [.width: 40], choice: 2)
+        for (x, y) in [(0.03, 0.5), (0.5, 0.05), (0.97, 0.5), (0.5, 0.95)] { #expect(try await read([cut, frame], x, y) == nil) }
+        for (x, y) in [(-0.1, 0.5), (1.1, 0.5), (0.5, 1.2)] { #expect(try await read([], x, y) == nil) }
+    }
+
+    /// The layers below are in it, and neither the curve itself nor those above.
+    @Test func aToneIsWhatTheCurveIsGiven() async throws {
+        let photo = try Photo(url: Samples.write(Samples.stripes([[90, 110, 130]]), "flat.png", in: Samples.folder())), darkroom = Darkroom(), middle = CGPoint(x: 0.5, y: 0.5)
+        var below = Layer(.curves), curves = Layer(.curves)
+        below[.all] = Curve([CGPoint(x: 0, y: 0), CGPoint(x: 0.5, y: 0.8), CGPoint(x: 1, y: 1)])!
+        curves[.red] = Curve([CGPoint(x: 0, y: 1), CGPoint(x: 1, y: 0)])!
+        let above = [Layer(.adjust, [.brightness: 70]), Layer(.vignette, [.vignette: -100, .vignetteSize: 0])]
+        #expect(far(try await darkroom.tone(of: photo, Edits([curves] + above), under: curves.id, at: middle), [90, 110, 130]) < 0.006)
+        let changed = [90, 110, 130].map { Int((below[.all].value(at: Double($0) / 255) * 255).rounded()) }
+        #expect(far(try await darkroom.tone(of: photo, Edits([below, curves] + above), under: curves.id, at: middle), changed) < 0.008)
+        below.isHidden = true
+        #expect(far(try await darkroom.tone(of: photo, Edits([below, curves]), under: curves.id, at: middle), [90, 110, 130]) < 0.006)
+    }
+
+    /// Every pixel as far from the next as strong grain would have it.
+    @Test func aToneDoesntJumpWithNoise() async throws {
+        let canvas = CGContext(data: nil, width: 1200, height: 800, bitsPerComponent: 8, bytesPerRow: 1200, space: CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!, bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        let bytes = canvas.data!.assumingMemoryBound(to: UInt8.self)
+        var random = SystemRandomNumberGenerator()
+        for index in 0..<(1200 * 800) { bytes[index] = UInt8.random(in: 88...168, using: &random) }
+        let photo = try Photo(url: Samples.write(canvas.makeImage()!, "noise.png", in: Samples.folder())), curves = Layer(.curves), darkroom = Darkroom()
+        var levels: [Double] = []
+        for step in 0..<60 { levels.append(try #require(try await darkroom.tone(of: photo, Edits([curves]), under: curves.id, at: CGPoint(x: 0.1 + Double(step) * 0.013, y: 0.5)))[.luminance]) }
+        // Of the 0.31 there are between one pixel and another.
+        #expect(levels.max()! - levels.min()! < 0.12, "\(levels.min()!) to \(levels.max()!)")
+    }
+
     /// Lighter than white there's still something, for a later layer to bring
     /// back. But where white is made darker, nothing is left lighter than it.
     @Test(arguments: [Curve.Channel.all, .luminance]) func aCurveKeepsWhatsPastWhite(_ channel: Curve.Channel) async throws {

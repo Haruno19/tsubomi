@@ -11,6 +11,9 @@ public struct Curve: Equatable, Sendable {
         case all, red, green, blue, luminance
 
         public var name: String { self == .all ? "RGB" : rawValue.capitalized }
+
+        /// What goes through it: each of the three colors, or only one thing.
+        public var sources: [Channel] { self == .all ? [.red, .green, .blue] : [self] }
     }
 
     /// From the left. The first and the last are its ends, always there.

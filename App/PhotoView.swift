@@ -12,9 +12,9 @@ struct PhotoView: View {
     let panels: Config.Panels
     @State private var isStroking = false
     @State private var dragged = CGSize.zero
-    /// Where the pointer is while painting, on the canvas and not on the
-    /// photo, which can be moved under it.
-    @State private var brush: CGPoint?
+    /// Where the pointer is while painting or reading tones, on the canvas and
+    /// not on the photo, which can be moved under it.
+    @State private var pointer: CGPoint?
     @Environment(\.displayScale) private var displayScale
 
     private var loupe: Loupe { model.loupe }
@@ -35,9 +35,10 @@ struct PhotoView: View {
                         .position(x: frame.midX, y: frame.midY)
                         .scaleEffect(loupe.give, anchor: UnitPoint(x: framing.clear.midX / space.size.width, y: framing.clear.midY / space.size.height))
                     if model.isPainting {
-                        Pointer { brush = $0 }
-                        if let brush, frame.contains(brush), !model.isUnderPanel(brush) { ring.position(brush) }
+                        Pointer { pointer = $0 }
+                        if let pointer, frame.contains(pointer), !model.isUnderPanel(pointer) { ring.position(pointer) }
                     }
+                    if isCurrent, model.readsTones { ToneReader(model: model, frame: frame, pointer: $pointer) }
                     if model.look != .edited {
                         Text(model.look == .original ? "Original" : "Without edits").font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white)
                             .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.55), in: .capsule)
@@ -76,6 +77,8 @@ struct PhotoView: View {
         DragGesture(minimumDistance: 3, coordinateSpace: .global).onChanged { drag in
             loupe.pan(by: CGSize(width: drag.translation.width - dragged.width, height: drag.translation.height - dragged.height))
             dragged = drag.translation
+            // Nothing else says where it is while it drags.
+            pointer = CGPoint(x: drag.location.x - loupe.canvas.minX, y: drag.location.y - loupe.canvas.minY)
         }.onEnded { _ in dragged = .zero }
     }
 
@@ -85,7 +88,7 @@ struct PhotoView: View {
                 isStroking = true
                 model.startStroke(side: max(frame.width, frame.height))
             }
-            brush = CGPoint(x: frame.minX + drag.location.x, y: frame.minY + drag.location.y)
+            pointer = CGPoint(x: frame.minX + drag.location.x, y: frame.minY + drag.location.y)
             model.paint(CGPoint(x: drag.location.x / frame.width, y: drag.location.y / frame.height))
         }.onEnded { _ in isStroking = false }
     }
@@ -195,6 +198,26 @@ private struct Pointer: NSViewRepresentable {
         override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
         override func mouseMoved(with event: NSEvent) { moved(convert(event.locationInWindow, from: nil)) }
         override func mouseExited(with event: NSEvent) { moved(nil) }
+    }
+}
+
+/// Tells the model which point of the picture the pointer is on. By itself, so
+/// that moving the pointer has nothing else made anew.
+private struct ToneReader: View {
+    let model: AppModel
+    /// The photo's, on the canvas.
+    let frame: CGRect
+    @Binding var pointer: CGPoint?
+
+    private var place: CGPoint? {
+        guard let pointer, frame.contains(pointer), model.loupe.framing.canvas.contains(pointer), !model.isUnderPanel(pointer) else { return nil }
+        return CGPoint(x: (pointer.x - frame.minX) / frame.width, y: (pointer.y - frame.minY) / frame.height)
+    }
+
+    var body: some View {
+        Pointer { pointer = $0 }
+            .onChange(of: place, initial: true) { model.point(at: place) }
+            .onDisappear { model.point(at: nil) }
     }
 }
 
