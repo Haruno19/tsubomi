@@ -71,13 +71,6 @@ extension UTType {
     /// Where the panels are in the window.
     @ObservationIgnored var settingsFrame = CGRect.zero
     @ObservationIgnored var layersFrame = CGRect.zero
-    /// For a point on the photo's canvas, which goes on behind them when they float.
-    func isUnderPanel(_ point: CGPoint) -> Bool {
-        let point = CGPoint(x: loupe.canvas.minX + point.x, y: loupe.canvas.minY + point.y)
-        // Floating, the bars lie on the canvas too.
-        if config.panels == .floating, point.y < loupe.canvas.minY + Tune.strip - Tune.barInset || point.y > loupe.canvas.maxY - Tune.barInset - Tune.floatingTools { return true }
-        return outline.open != nil && settingsFrame.contains(point) || showsLayers && outline.hasLayers && layersFrame.contains(point)
-    }
 
     let loupe = Loupe()
     let tint = ScreenTint()
@@ -125,14 +118,13 @@ extension UTType {
             var id: Layer.ID, tool: Tool, choice: Int, isSideways: Bool, isHidden: Bool, canBeDuplicated: Bool, hasMask: Bool, shapes: [Hand]
         }
         var open: Open?
-        var hasLayers = false
     }
 
     private func outlined() {
         let open = layer.map { layer in
             Outline.Open(id: layer.id, tool: layer.tool, choice: layer.choice, isSideways: layer.crop.isSideways, isHidden: layer.isHidden, canBeDuplicated: layer.canBeDuplicated, hasMask: !layer.mask.isEmpty, shapes: layer.mask.shapes.map(Hand.init))
         }
-        let now = Outline(open: open, hasLayers: !edits.layers.isEmpty)
+        let now = Outline(open: open)
         if now != outline { outline = now }
     }
 
@@ -435,14 +427,12 @@ extension UTType {
     private func select(_ id: Layer.ID) {
         (selected, channel, taken) = (id, .all, nil)
         focus = items.first
-        loupe.makeRoom(layer?.tool == .crop)
     }
 
     /// Whatever was opened and not touched goes as it came.
     private func leave() {
         if let layer, layer.isUntouched { edits.remove(layer.id) }
         (selected, focus, hand) = (nil, nil, nil)
-        loupe.makeRoom(false)
     }
 
     /// What's chosen: a mask's shape while there's one being made, and never

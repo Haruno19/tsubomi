@@ -3,15 +3,12 @@ import Foundation
 
 /// `config.json`. Every key is optional.
 public struct Config: Equatable, Sendable {
-    public var panels = Panels.docked
     public var marks = Marks.kanji
     public var background = Background.black
     /// In the order they stand in the toolbar, which is the order of ⌘1 to
     /// ⌘9. Always all of them: one the file leaves out comes after the rest.
     public var tools = Tool.allCases
 
-    /// At the window's edges with the photo between them, or over the photo.
-    public enum Panels: String, CaseIterable, Sendable { case docked, floating }
     /// What stands for a tool beside its name.
     public enum Marks: String, CaseIterable, Sendable { case kanji, icons }
     public enum Background: String, CaseIterable, Sendable { case black, white }
@@ -23,7 +20,7 @@ public struct Config: Equatable, Sendable {
 }
 
 extension Config: Decodable {
-    private enum Key: String, CodingKey { case panels, marks, background, tools }
+    private enum Key: String, CodingKey { case marks, background, tools }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Key.self)
@@ -31,7 +28,6 @@ extension Config: Decodable {
             guard let name = try container.decodeIfPresent(String.self, forKey: key) else { return }
             value = try choice(name) { DecodingError.dataCorruptedError(forKey: key, in: container, debugDescription: $0) }
         }
-        try read(.panels, into: &panels)
         try read(.marks, into: &marks)
         try read(.background, into: &background)
         if let names = try container.decodeIfPresent([String].self, forKey: .tools) {
@@ -46,8 +42,7 @@ extension Config: Decodable {
 
     /// Each key as the file writes it.
     fileprivate var literals: [(path: [String], literal: String?)] {
-        [([Key.panels.rawValue], "\"\(panels.rawValue)\""),
-         ([Key.marks.rawValue], "\"\(marks.rawValue)\""),
+        [([Key.marks.rawValue], "\"\(marks.rawValue)\""),
          ([Key.background.rawValue], "\"\(background.rawValue)\""),
          ([Key.tools.rawValue], "[" + tools.map { "\"\($0.rawValue)\"" }.joined(separator: ", ") + "]")]
     }
@@ -165,9 +160,6 @@ public struct ConfigHome: Sendable {
         // are fine. It's read again when you save it, and what you choose in the app
         // changes it without touching your comments.
         {
-          // The panels: "docked" at the window's edges, or "floating" over the photo.
-          panels: "docked",
-
           // What stands for each tool: "kanji" or "icons".
           marks: "kanji",
 

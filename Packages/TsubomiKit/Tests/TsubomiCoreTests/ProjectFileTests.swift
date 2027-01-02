@@ -148,17 +148,29 @@ struct ConfigTests {
     }
 
     @Test func aMistakeSaysWhatTheNamesAre() {
-        #expect(throws: TsubomiError.invalidConfig(file: "config.json", reason: "panels: “loose” isn't “docked” or “floating”")) { try Config(text: #"{ panels: "loose" }"#) }
+        #expect(throws: TsubomiError.invalidConfig(file: "config.json", reason: "marks: “runes” isn't “kanji” or “icons”")) { try Config(text: #"{ marks: "runes" }"#) }
     }
 
     @Test func savingKeepsComments() throws {
         let home = ConfigHome(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory))
         var config = try home.load()
-        config.panels = .floating
+        config.marks = .icons
         config.tools.swapAt(0, 1)
         try home.save(config)
         let text = try String(contentsOf: home.file, encoding: .utf8)
         #expect(try home.load() == config)
-        #expect(text.contains("// Behind the photo") && text.contains(#"panels: "floating","#) && text.contains(#"["crop", "raw", "#))
+        #expect(text.contains("// Behind the photo") && text.contains(#"marks: "icons","#) && text.contains(#"["crop", "raw", "#))
+    }
+
+    /// A key that's gone is still in the files written while it was there.
+    @Test func aKeyItDoesntKnowStaysAsItIs() throws {
+        let home = ConfigHome(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory))
+        try FileManager.default.createDirectory(at: home.root, withIntermediateDirectories: true)
+        try Data(#"{ panels: "docked", marks: "icons" }"#.utf8).write(to: home.file)
+        var config = try home.load()
+        #expect(config.marks == .icons)
+        config.background = .white
+        try home.save(config)
+        #expect(try home.load() == config && String(contentsOf: home.file, encoding: .utf8).contains(#"panels: "docked""#))
     }
 }

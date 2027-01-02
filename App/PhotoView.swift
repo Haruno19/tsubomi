@@ -6,10 +6,6 @@ import TsubomiImaging
 /// The photo on its canvas: seen, zoomed, painted on and cropped.
 struct PhotoView: View {
     let model: AppModel
-    /// Its own, and not what's chosen now: as one arrangement gives way to
-    /// the other both are there for a moment, and the one that's leaving
-    /// mustn't say where the photo is.
-    let panels: Config.Panels
     @State private var isStroking = false
     @State private var dragged = CGSize.zero
     /// Where the pointer is while painting or reading tones, on the canvas and
@@ -18,7 +14,6 @@ struct PhotoView: View {
     @Environment(\.displayScale) private var displayScale
 
     private var loupe: Loupe { model.loupe }
-    private var isCurrent: Bool { panels == model.config.panels }
 
     var body: some View {
         GeometryReader { space in
@@ -33,27 +28,27 @@ struct PhotoView: View {
                         .gesture(paint(on: frame), isEnabled: model.isPainting)
                         .pointerVisibility(model.isPainting ? .hidden : .automatic)
                         .position(x: frame.midX, y: frame.midY)
-                        .scaleEffect(loupe.give, anchor: UnitPoint(x: framing.clear.midX / space.size.width, y: framing.clear.midY / space.size.height))
+                        .scaleEffect(loupe.give, anchor: UnitPoint(x: framing.room.midX / space.size.width, y: framing.room.midY / space.size.height))
                     if model.isPainting {
                         Pointer { pointer = $0 }
-                        if let pointer, frame.contains(pointer), !model.isUnderPanel(pointer) { ring.position(pointer) }
+                        if let pointer, frame.contains(pointer) { ring.position(pointer) }
                     }
-                    if isCurrent, model.readsTones { ToneReader(model: model, frame: frame, pointer: $pointer) }
+                    if model.readsTones { ToneReader(model: model, frame: frame, pointer: $pointer) }
                     if model.look != .edited {
                         Text(lookName).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white)
                             .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.55), in: .capsule)
-                            .position(x: framing.clear.midX, y: max(frame.minY, framing.clear.minY) + 24)
+                            .position(x: framing.room.midX, y: max(frame.minY, framing.room.minY) + 24)
                     }
                 }
                 .contentShape(.rect)
                 // Masking takes the drag; two fingers still move the photo then.
                 .gesture(pan, isEnabled: !model.isMasking)
-                .onChange(of: framing, initial: true) { if isCurrent { loupe.framing = framing } }
-                .onChange(of: closeUp) { if isCurrent { model.look(closely: closeUp) } }
+                .onChange(of: framing, initial: true) { loupe.framing = framing }
+                .onChange(of: closeUp) { model.look(closely: closeUp) }
             }
         }
         .clipped()
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if isCurrent { loupe.canvas = $0 } }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { loupe.canvas = $0 }
         .accessibilityElement()
         .accessibilityLabel(model.photo?.name ?? "Photo")
         .accessibilityAddTraits(.isImage)
@@ -111,28 +106,14 @@ struct PhotoView: View {
 
     // MARK: Places
 
-    /// The panels' sizes are known, so what they leave clear is too, before
-    /// they've even finished sliding in.
     private func framing(in size: CGSize, of print: Darkroom.Print) -> Framing {
         var framing = Framing()
         framing.canvas = CGRect(origin: .zero, size: size)
         framing.photo = CGSize(width: print.image.width, height: print.image.height)
         framing.actual = print.size.width / CGFloat(print.image.width) / displayScale
-        func room(_ top: CGFloat, _ left: CGFloat, _ bottom: CGFloat, _ right: CGFloat, _ margin: CGFloat) -> CGRect {
-            CGRect(x: left + margin, y: top + margin, width: max(size.width - left - right - margin * 2, 40), height: max(size.height - top - bottom - margin * 2, 40))
-        }
-        switch panels {
-        case .docked:
-            framing.open = room(0, 0, 0, 0, Tune.dockedMargin)
-            framing.clear = framing.open
-        case .floating:
-            // The bars go from side to side, so what's under one is hidden all
-            // along; a panel only lies on a corner of the photo.
-            let top = Tune.strip - Tune.barInset, bottom = Tune.barInset + Tune.floatingTools
-            framing.open = room(top, 0, bottom, 0, Tune.floatingMargin)
-            framing.clear = room(top, model.showsLayers && model.outline.hasLayers ? Tune.panelInset + Tune.layersWidth : 0,
-                                 bottom, model.outline.open == nil ? 0 : Tune.panelInset + Tune.settingsWidth, Tune.floatingMargin)
-        }
+        // However small the window, there's something to see.
+        let (width, height) = (max(size.width - Tune.margin * 2, 40), max(size.height - Tune.margin * 2, 40))
+        framing.room = CGRect(x: Tune.margin, y: Tune.margin, width: width, height: height)
         return framing
     }
 
@@ -219,7 +200,7 @@ private struct ToneReader: View {
     @Binding var pointer: CGPoint?
 
     private var place: CGPoint? {
-        guard let pointer, frame.contains(pointer), model.loupe.framing.canvas.contains(pointer), !model.isUnderPanel(pointer) else { return nil }
+        guard let pointer, frame.contains(pointer), model.loupe.framing.canvas.contains(pointer) else { return nil }
         return CGPoint(x: (pointer.x - frame.minX) / frame.width, y: (pointer.y - frame.minY) / frame.height)
     }
 

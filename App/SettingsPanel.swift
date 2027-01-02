@@ -4,8 +4,6 @@ import TsubomiCore
 /// What the open layer is set to.
 struct SettingsPanel: View {
     let model: AppModel
-    /// Floating, it's only as tall as what's in it.
-    var isBare = false
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -23,7 +21,7 @@ struct SettingsPanel: View {
                 }
                 .padding(EdgeInsets(top: 14, leading: 10, bottom: 12, trailing: 4))
                 if let hand = model.hand { MaskSettings(model: model, layer: layer, hand: hand) } else { items(of: layer) }
-                if !isBare { Spacer(minLength: 0) }
+                Spacer(minLength: 0)
             }
             .padding(EdgeInsets(top: 0, leading: 8, bottom: 8, trailing: 8))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.settingsFrame = $0 }

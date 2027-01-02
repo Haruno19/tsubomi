@@ -46,21 +46,17 @@ enum Tune {
     /// and the room for its number, up to 100.
     static let toneMark: CGFloat = 6
     static let toneNumber: CGFloat = 24
-    static let paneRadius: CGFloat = 16
 
     /// As tall as the title bar, so the traffic lights are in its middle.
     static let strip: CGFloat = 40
     /// Where the traffic lights end, and some air.
     static let pastLights: CGFloat = 84
-    static let dockedTools: CGFloat = 42
-    static let floatingTools: CGFloat = 62
-    /// From the window's edge to the floating strip and toolbar, which go
-    /// from side to side, and to the panels between them.
-    static let barInset: CGFloat = 6
-    static let panelInset: CGFloat = 14
+    static let toolbar: CGFloat = 42
+    /// From an edge, for what's on its own: a notice over the photo, and the
+    /// photo's name when a full screen has no traffic lights.
+    static let inset: CGFloat = 14
     /// Around the photo when it just fits.
-    static let dockedMargin: CGFloat = 24
-    static let floatingMargin: CGFloat = 14
+    static let margin: CGFloat = 24
 
     /// How much more push it takes to leave a stop: 0.08 is an 8% pinch.
     static let stopHold: CGFloat = 0.08

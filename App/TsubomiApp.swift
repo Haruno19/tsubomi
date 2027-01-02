@@ -119,11 +119,6 @@ private struct Menus: Commands {
             Button("Turn Counterclockwise") { model.turn(clockwise: false) }.keyboardShortcut("r", modifiers: .shift).disabled(!hasPhoto || model.outline.open?.tool != .crop)
         }
         CommandGroup(before: .sidebar) {
-            Picker("Panels", selection: Binding { model.config.panels } set: { new in model.configure { $0.panels = new } }) {
-                Text("Docked").tag(Config.Panels.docked).keyboardShortcut("1", modifiers: [.command, .option])
-                Text("Floating").tag(Config.Panels.floating).keyboardShortcut("2", modifiers: [.command, .option])
-            }
-            .pickerStyle(.inline)
             Picker("Tools", selection: Binding { model.config.marks } set: { new in model.configure { $0.marks = new } }) {
                 Text("Kanji").tag(Config.Marks.kanji)
                 Text("Icons").tag(Config.Marks.icons)

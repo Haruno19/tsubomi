@@ -6,10 +6,24 @@ struct MainView: View {
     let model: AppModel
 
     var body: some View {
-        Group {
-            switch model.config.panels {
-            case .docked: Docked(model: model)
-            case .floating: Floating(model: model)
+        let rule = model.palette.rule
+        VStack(spacing: 0) {
+            Strip(model: model).frame(height: Tune.strip)
+            rule.frame(height: 1)
+            HStack(spacing: 0) {
+                if model.showsLayers, model.photo != nil {
+                    LayersView(model: model).frame(width: Tune.layersWidth)
+                    rule.frame(width: 1)
+                }
+                Table(model: model)
+                if model.outline.open != nil {
+                    rule.frame(width: 1)
+                    SettingsPanel(model: model).frame(width: Tune.settingsWidth)
+                }
+            }
+            if model.photo != nil {
+                rule.frame(height: 1)
+                Toolbar(model: model).frame(height: Tune.toolbar).frame(maxWidth: .infinity)
             }
         }
         .environment(\.palette, model.palette)
@@ -24,84 +38,15 @@ struct MainView: View {
     }
 }
 
-// MARK: - The two arrangements
-
-private struct Docked: View {
-    let model: AppModel
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Strip(model: model).frame(height: Tune.strip)
-            palette.rule.frame(height: 1)
-            HStack(spacing: 0) {
-                if model.showsLayers, model.photo != nil {
-                    LayersView(model: model).frame(width: Tune.layersWidth)
-                    palette.rule.frame(width: 1)
-                }
-                Table(model: model, panels: .docked)
-                if model.outline.open != nil {
-                    palette.rule.frame(width: 1)
-                    SettingsPanel(model: model).frame(width: Tune.settingsWidth)
-                }
-            }
-            if model.photo != nil {
-                palette.rule.frame(height: 1)
-                Toolbar(model: model, isInline: true).frame(height: Tune.dockedTools).frame(maxWidth: .infinity)
-            }
-        }
-    }
-}
-
-private struct Floating: View {
-    let model: AppModel
-
-    var body: some View {
-        Table(model: model, panels: .floating)
-            .overlay(alignment: .leading) {
-                if model.showsLayers, model.outline.hasLayers {
-                    LayersView(model: model, isBare: true).modifier(Pane()).frame(width: Tune.layersWidth).fixedSize(horizontal: false, vertical: true).padding(Tune.panelInset)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
-                }
-            }
-            .overlay(alignment: .trailing) {
-                if model.outline.open != nil {
-                    SettingsPanel(model: model, isBare: true).modifier(Pane()).frame(width: Tune.settingsWidth).fixedSize(horizontal: false, vertical: true).padding(Tune.panelInset)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                }
-            }
-            .overlay(alignment: .bottom) {
-                if model.photo != nil {
-                    Toolbar(model: model).frame(maxWidth: .infinity).frame(height: Tune.floatingTools).modifier(Pane()).padding(Tune.barInset)
-                }
-            }
-            .overlay(alignment: .top) {
-                Strip(model: model, inset: Tune.barInset).frame(height: Tune.strip - Tune.barInset * 2)
-                    .modifier(Pane(radius: Tune.strip / 2 - Tune.barInset)).padding(Tune.barInset)
-            }
-    }
-}
-
-/// Glass, tinted enough for its text to be read over any photo.
-struct Pane: ViewModifier {
-    var radius = Tune.paneRadius
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content.glassEffect(.regular.tint(palette.surface.opacity(palette.isBlack ? 0.6 : 0.78)), in: .rect(cornerRadius: radius, style: .continuous))
-    }
-}
-
 /// What the photo lies on, or a place to put one.
 private struct Table: View {
     let model: AppModel
-    let panels: Config.Panels
     @Environment(\.palette) private var palette
 
     var body: some View {
         ZStack {
             if model.photo != nil {
-                PhotoView(model: model, panels: panels)
+                PhotoView(model: model)
             } else {
                 Button(action: model.chooseAndOpen) {
                     VStack(spacing: 14) {
@@ -117,8 +62,7 @@ private struct Table: View {
         }
         .overlay(alignment: .top) {
             if let notice = model.notice {
-                NoticeView(model: model, notice: notice)
-                    .padding(.top, (panels == .floating ? Tune.strip : 0) + Tune.panelInset)
+                NoticeView(model: model, notice: notice).padding(.top, Tune.inset)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -144,7 +88,8 @@ private struct NoticeView: View {
         .padding(.horizontal, 14).padding(.vertical, 9)
         .frame(maxWidth: 460)
         .fixedSize(horizontal: true, vertical: false)
-        .modifier(Pane(radius: 12))
+        // Glass, tinted enough for its text to be read over any photo.
+        .glassEffect(.regular.tint(palette.surface.opacity(palette.isBlack ? 0.6 : 0.78)), in: .rect(cornerRadius: 12, style: .continuous))
         .onTapGesture(perform: model.dismissNotice)
     }
 }
@@ -201,8 +146,6 @@ private struct Note: View {
 /// aren't tools. The window is moved by it.
 private struct Strip: View {
     let model: AppModel
-    /// How far in from the window's edge it starts.
-    var inset: CGFloat = 0
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -223,7 +166,7 @@ private struct Strip: View {
                 QuietButton(symbol: "square.and.arrow.up", help: "Export (⌘E)", action: model.export)
             }
         }
-        .padding(.leading, (model.isFullScreen ? Tune.panelInset + inset : Tune.pastLights) - inset)
+        .padding(.leading, model.isFullScreen ? Tune.inset : Tune.pastLights)
         .padding(.trailing, 8)
         .frame(maxHeight: .infinity)
         .contentShape(.rect)

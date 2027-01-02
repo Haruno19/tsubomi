@@ -4,8 +4,6 @@ import TsubomiCore
 /// What's done to the photo. The last is on top, as things lie on one another.
 struct LayersView: View {
     let model: AppModel
-    /// Floating, it's only as tall as the layers there are.
-    var isBare = false
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -15,10 +13,8 @@ struct LayersView: View {
                     .modifier(Reorder(axis: .vertical, pitch: Tune.layerHeight) { model.move(layer.id, by: -$0) })
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
-            if !isBare {
-                Text("Original").font(.system(size: 12)).foregroundStyle(palette.faint).padding(EdgeInsets(top: 10, leading: 10, bottom: 0, trailing: 0))
-                Spacer(minLength: 0)
-            }
+            Text("Original").font(.system(size: 12)).foregroundStyle(palette.faint).padding(EdgeInsets(top: 10, leading: 10, bottom: 0, trailing: 0))
+            Spacer(minLength: 0)
         }
         .padding(Tune.layersInset)
         .frame(maxWidth: .infinity, alignment: .leading)

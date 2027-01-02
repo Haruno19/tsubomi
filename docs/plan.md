@@ -66,8 +66,8 @@ The five Snapseed has: RGB, for the three colors together; red, green and blue, 
 ## Window
 
 - Layers on the left, the open tool's settings on the right, the tools along the bottom, in the order the author drags them into. Few buttons, as in Koyomi.
-- **Docked**: the panels stand at the window's edges, parted from the photo by thin lines. **Floating**: the photo has the whole window and the panels are glass over it.
-- A thin strip along the top holds the traffic lights, the photo's name and the few buttons: solid and square when docked, glass when floating. The toolbar is as wide as the window in both.
+- The panels stand at the window's edges, parted from the photo by thin lines, never over it.
+- A thin strip along the top holds the traffic lights, the photo's name and the few buttons. It and the toolbar are as wide as the window.
 - A moon and a sun in the strip say when Night Shift and True Tone are on, since the colors on screen aren't the photo's then. Clicked, they open Displays in System Settings.
 - Beside them, a tray with an arrow into it says when there are changes that aren't saved: the same ones quitting would ask about. Clicked, it saves them.
 - Pictures stay on the graphics card from drawing to screen, and one that wouldn't change isn't drawn again, as while pulling a crop's corner.
@@ -85,9 +85,8 @@ The five Snapseed has: RGB, for the three colors together; red, green and blue, 
 ### Zooming
 
 - Pinching zooms around the pointer, and two fingers or a drag move the photo. A mouse's wheel zooms.
-- It catches, with a tap from the trackpad, where the photo is all in view and clear of the panels, where it's as large as the window takes, and at its real size. A little more push lets it go.
-- Opening Crop makes the photo small enough to reach its corners, and closing it puts it back.
-- All in view is the smallest it gets. No part of the photo can be stuck under a panel or lost off screen.
+- It catches, with a tap from the trackpad, where the photo is all in view and at its real size. A little more push lets it go.
+- All in view is the smallest it gets. No part of the photo can be lost off screen.
 
 ## Settings
 
@@ -95,7 +94,6 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 
 | | | Changed from |
 |---|---|---|
-| Panels | docked or floating | View menu |
 | Tool marks | kanji or icons, kanji unless changed | View menu |
 | Background | black or white | View menu, `B`, the button over the photo |
 | Tools | their order | Dragging them |
@@ -117,8 +115,7 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 | Space, `⇧`Space | While held: without edits, the original |
 | `⌥`Space | While held: without the open layer, and with all the others |
 | `B` | Black or white background |
-| `⌥⌘1` `⌥⌘2` | Docked, floating |
-| `⌘0` | All in view; again, as large as the window takes |
+| `⌘0` | All in view |
 | `Z` | The photo's real size, and back |
 | `⌘+` `⌘-` | Zoom in, out |
 | `⌘Z` `⇧⌘Z` | Undo, redo |
