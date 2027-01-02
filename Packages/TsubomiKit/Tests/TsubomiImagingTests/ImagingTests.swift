@@ -153,6 +153,33 @@ struct ImagingTests {
         #expect(levels.max()! - levels.min()! < 0.12, "\(levels.min()!) to \(levels.max()!)")
     }
 
+    /// A hill for every stripe, as high as the stripe is wide, where its tone is
+    /// on the curve's line: only of the layers below.
+    @Test func aHistogramCountsTones() async throws {
+        let greys = [[51, 51, 51], [51, 51, 51], [153, 153, 153], [204, 102, 153]], photo = try Photo(url: Samples.write(Samples.stripes(greys), "greys.png", in: Samples.folder())), darkroom = Darkroom()
+        var below = Layer(.curves), curves = Layer(.curves)
+        curves[.all] = Curve([CGPoint(x: 0, y: 1), CGPoint(x: 1, y: 0)])!
+        let above = Layer(.adjust, [.brightness: 60])
+        func hills(_ layers: [Layer], _ channel: Curve.Channel) async throws -> [[Int: Double]] {
+            try await darkroom.histogram(of: photo, Edits(layers), under: curves.id).heights(for: channel).map { _, heights in
+                #expect(heights.count == 128)
+                // By tone, of 255. Between two stripes a few pixels are of neither.
+                return Dictionary(uniqueKeysWithValues: heights.enumerated().filter { $1 > 0.05 }.map { ($0 * 2, $1) })
+            }
+        }
+        func check(_ hills: [Int: Double], _ wanted: [Int: Double]) {
+            for (tone, height) in wanted { #expect(hills.contains { abs($0 - tone) <= 2 && abs($1 - height) < 0.05 }, "\(tone) in \(hills)") }
+            #expect(hills.count == wanted.count, "\(hills)")
+        }
+        let all = try await hills([curves, above], .all)
+        #expect(all.count == 3)
+        check(all[0], [51: 1, 153: 0.5, 204: 0.5]); check(all[1], [51: 1, 102: 0.5, 153: 0.5]); check(all[2], [51: 1, 153: 1])
+        // 0.2126, 0.7152 and 0.0722 of the last one's colors.
+        check(try await hills([curves, above], .luminance)[0], [51: 1, 153: 0.5, 127: 0.5])
+        below[.green] = Curve([CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5)])!
+        check(try await hills([below, curves, above], .green)[0], [128: 1])
+    }
+
     /// Lighter than white there's still something, for a later layer to bring
     /// back. But where white is made darker, nothing is left lighter than it.
     @Test(arguments: [Curve.Channel.all, .luminance]) func aCurveKeepsWhatsPastWhite(_ channel: Curve.Channel) async throws {

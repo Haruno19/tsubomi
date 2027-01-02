@@ -209,6 +209,46 @@ public actor Darkroom {
         return colors.isEmpty ? nil : Tone(colors.reduce(.zero, +) / Double(colors.count))
     }
 
+    /// How much there is of each tone, from black to white, for a curve to be
+    /// drawn over.
+    public struct Histogram: Equatable, Sendable {
+        /// Two of a photo's 256 levels in each: any other number would give some
+        /// more levels than others, and they'd stand out as a comb.
+        static let steps = 128
+        private var counts: [Curve.Channel: [Int]] = [:]
+
+        init(_ colors: [SIMD3<Double>]) {
+            var red = [Int](repeating: 0, count: Self.steps), green = red, blue = red, luminance = red
+            for color in colors {
+                let tone = Tone(color)
+                func step(_ level: Double) -> Int { min(Int(level * Double(Self.steps)), Self.steps - 1) }
+                red[step(tone[.red])] += 1
+                green[step(tone[.green])] += 1
+                blue[step(tone[.blue])] += 1
+                luminance[step(tone[.luminance])] += 1
+            }
+            counts = [.red: red, .green: green, .blue: blue, .luminance: luminance]
+        }
+
+        /// What goes through a curve, as parts of the most there is of a tone,
+        /// of any of them. Black and white aren't counted in that: with a lot
+        /// cut off there, nothing else would be seen.
+        public func heights(for channel: Curve.Channel) -> [(source: Curve.Channel, heights: [Double])] {
+            let each = channel.sources.map { ($0, counts[$0] ?? []) }, most = each.flatMap { $1.dropFirst().dropLast() }.max() ?? 0
+            return each.map { source, counts in (source, counts.map { most > 0 ? min(Double($0) / Double(most), 1) : min(Double($0), 1) }) }
+        }
+    }
+
+    /// On the long side: as good as all of them, for how many there are of each.
+    private static let histogramSide: CGFloat = 600
+
+    /// Of all a layer is given.
+    public func histogram(of photo: Photo, _ edits: Edits, under layer: Layer.ID) throws -> Histogram {
+        let image = try given(to: layer, photo, edits)
+        let small = Self.scaled(image, by: min(1, Self.histogramSide / max(image.extent.width, image.extent.height)))
+        return Histogram(written(small, small.extent))
+    }
+
     /// The photo with only the layers below one. The crop and the frame come
     /// after them all, so it's whole.
     private func given(to layer: Layer.ID, _ photo: Photo, _ edits: Edits) throws -> CIImage {

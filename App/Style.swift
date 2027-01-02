@@ -106,6 +106,9 @@ struct Palette: Equatable {
     var rule: Color { ink.opacity(isBlack ? 0.12 : 0.1) }
     var wash: Color { ink.opacity(isBlack ? 0.07 : 0.055) }
     var track: Color { ink.opacity(isBlack ? 0.17 : 0.14) }
+    /// Of a histogram's colors: quieter than the curve over it, where all three
+    /// lie on one another too.
+    var hill: Double { isBlack ? 0.2 : 0.16 }
     /// Ochre. On white the lighter one couldn't be read. The same two are in
     /// the assets, for what macOS draws.
     var accent: Color { isBlack ? Color(0xD9A441) : Color(0x8F6414) }

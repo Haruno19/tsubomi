@@ -377,6 +377,7 @@ private struct CurveGraph: View {
             }
             .padding(.leading, -5)
             ZStack {
+                Tones(model: model)
                 Canvas { canvas, _ in
                     var quarters = Path()
                     for part in [0.25, 0.5, 0.75] {
@@ -446,6 +447,29 @@ private struct CurveGraph: View {
         if isCaught { to.y = to.x }
         model.change { $0[model.channel].move(point, to: to) }
         if isCaught, old.x != old.y { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+    }
+}
+
+/// How much there is of each tone that goes through the chosen curve, behind
+/// it. By itself, so that pulling the curve doesn't draw it again.
+private struct Tones: View {
+    let model: AppModel
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let histogram = model.histogram, channel = model.channel
+        Canvas { canvas, size in
+            for (source, heights) in histogram?.heights(for: channel) ?? [] {
+                let step = size.width / CGFloat(heights.count)
+                var hill = Path()
+                hill.move(to: CGPoint(x: 0, y: size.height))
+                for (index, height) in heights.enumerated() { hill.addLine(to: CGPoint(x: (CGFloat(index) + 0.5) * step, y: (1 - height) * size.height)) }
+                hill.addLine(to: CGPoint(x: size.width, y: size.height))
+                canvas.fill(hill, with: .color(palette.color(of: source).opacity(palette.hill)))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

@@ -637,6 +637,9 @@ extension UTType {
 
     /// What the curve on the graph is given where the pointer is on the photo.
     private(set) var tone: Darkroom.Tone?
+    /// Of all that the curve is given, and what that was.
+    private(set) var histogram: Darkroom.Histogram?
+    @ObservationIgnored private var counted: (photo: Photo, edits: Edits)?
     /// Of the picture as it's shown, from 0 to 1.
     @ObservationIgnored private var pointed: CGPoint?
     @ObservationIgnored private var isReading = false
@@ -651,7 +654,8 @@ extension UTType {
         read()
     }
 
-    /// Reads what's under the pointer now, skipping wherever there was no time
+    /// Counts the tones if what's below the curve has changed, and reads the
+    /// one that's under the pointer now, skipping whatever there was no time
     /// for, as `draw` does.
     private func read() {
         isUnread = true
@@ -660,6 +664,7 @@ extension UTType {
         Task {
             while isUnread {
                 isUnread = false
+                await count()
                 // Another photo being opened has the darkroom for itself.
                 guard readsTones, opening == nil, let photo, let selected, let pointed else {
                     if tone != nil { tone = nil }
@@ -670,6 +675,18 @@ extension UTType {
             }
             isReading = false
         }
+    }
+
+    /// Not while the curve itself is pulled: what it's given stays the same.
+    private func count() async {
+        guard opening == nil, let photo, let selected, layer?.tool == .curves else {
+            if histogram != nil { (histogram, counted) = (nil, nil) }
+            return
+        }
+        let below = edits.below(selected)
+        guard counted?.photo != photo || counted?.edits != below else { return }
+        let new = try? await darkroom.histogram(of: photo, edits, under: selected)
+        if self.photo == photo, self.selected == selected { (histogram, counted) = (new, (photo, below)) }
     }
 
     // MARK: Crop
