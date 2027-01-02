@@ -98,6 +98,8 @@ private struct Menus: Commands {
                 Button(tool.name) { model.open(tool) }.keyboardShortcut(KeyEquivalent(Character("\(index + 1)"))).disabled(!hasPhoto)
             }
             Divider()
+            Button(model.outline.open.map { "Done with \($0.tool.name)" } ?? "Done", action: model.close).keyboardShortcut(.return, modifiers: []).disabled(!hasPhoto || model.outline.open == nil)
+            Divider()
             Group {
                 mask("Paint Mask", with: .brush, "m")
                 mask("Linear Mask", with: .linear, "l")

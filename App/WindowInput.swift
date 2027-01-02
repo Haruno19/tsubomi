@@ -92,6 +92,8 @@ final class WindowInput {
         case .leftArrow: model.nudge(-1, isBig: isShifted)
         case .rightArrow: model.nudge(1, isBig: isShifted)
         case .delete, .deleteForward, .backspace: model.delete()
+        // All of it, where Esc would leave the mask first.
+        case .carriageReturn, .enter: if model.selected != nil { model.close() } else { return false }
         default:
             switch character {
             case " ": model.look(isShifted ? .original : .sameCrop)

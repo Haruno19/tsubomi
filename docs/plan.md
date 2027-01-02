@@ -53,7 +53,7 @@ The five Snapseed has: RGB, for the three colors together; red, green and blue, 
 
 ## Layers
 
-- Clicking a tool adds a layer; clicking a layer opens it again. There's no Apply: a change is there as soon as it's made, and undone with ⌘Z. A layer left with nothing changed goes away.
+- Clicking a tool adds a layer; clicking a layer opens it again. There's no Apply: a change is there as soon as it's made, and undone with ⌘Z. Enter only closes the layer, so that the same tool adds another. A layer left with nothing changed goes away.
 - Raw comes first, Crop after the layers and Frame last, so a new crop never shifts anything else. The layers in between can be dragged into another order.
 - A right click on a layer deletes it, duplicates it or hides it. A copy goes right over its layer, and opens. Raw, Crop and Frame can't be duplicated, since there's one of each.
 - Two fingers sideways over a layer push it aside. Left and let go, it's deleted; right, it opens a menu to duplicate it or hide it, and goes back to its place. What's behind it lights up, with a tap from the trackpad, once it's far enough; let go before, it goes back.
@@ -122,7 +122,8 @@ In `~/.config/tsubomi/config.json`, JSON5 like Koyomi's, and each with its place
 | `⌘+` `⌘-` | Zoom in, out |
 | `⌘Z` `⇧⌘Z` | Undo, redo |
 | `⌘O` `⌘S` `⌘E` | Open, save as a project, export |
-| Esc | Close the tool |
+| Enter | Done with the layer: close its tool, and its mask with it |
+| Esc | Close the mask, and then the tool |
 
 The numbers count what's there: with a RAW photo `⌘1` is Raw, and with any other it's the tool after it.
 
