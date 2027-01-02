@@ -46,11 +46,7 @@ struct SettingsPanel: View {
                 switch layer.tool {
                 case .film: Films(model: model, layer: layer)
                 case .curves: CurveGraph(model: model)
-                case .raw:
-                    if model.photo?.decoder != nil {
-                        section("RAW decoder")
-                        Choices(model: model, layer: layer)
-                    }
+                case .raw: if model.photo?.decoder != nil { Choices(model: model, layer: layer) }
                 default: Choices(model: model, layer: layer)
                 }
             case .tint, .point: EmptyView()
@@ -69,18 +65,25 @@ struct SettingsPanel: View {
     }
 }
 
-/// One of a few: a crop's ratio, a frame's color.
+/// One of a few: a crop's ratio, a frame's color, a RAW file's decoder.
 private struct Choices: View {
     let model: AppModel
     let layer: AppModel.Outline.Open
     @Environment(\.palette) private var palette
 
     var body: some View {
+        let isRaw = layer.tool == .raw, isFocused = model.focus == .choice
         HStack(spacing: 1) {
+            // The others say what they are. In the row and not over it, or the
+            // settings that follow would seem to be the decoder's.
+            if isRaw {
+                Text("RAW decoder").font(.system(size: 12.5, weight: isFocused ? .medium : .regular)).foregroundStyle(isFocused ? palette.ink : palette.dim)
+                Spacer(minLength: 0)
+            }
             ForEach(Array(layer.tool.choices.enumerated()), id: \.offset) { index, name in
                 let isChosen = index == layer.choice
                 Text(label(index, name)).font(.system(size: 11.5, weight: isChosen ? .medium : .regular))
-                    .foregroundStyle(isChosen ? (model.focus == .choice ? palette.accent : palette.ink) : palette.dim)
+                    .foregroundStyle(isChosen ? (isFocused ? palette.accent : palette.ink) : palette.dim)
                     .fixedSize().padding(.horizontal, inset).frame(height: 25)
                     .background(isChosen ? palette.wash : .clear, in: .rect(cornerRadius: 7, style: .continuous))
                     .contentShape(.rect)
@@ -90,7 +93,7 @@ private struct Choices: View {
                     .accessibilityAction { model.choose(index) }
             }
         }
-        .padding(EdgeInsets(top: 0, leading: layer.tool == .crop ? 10 - inset : 4, bottom: 8, trailing: 0))
+        .padding(EdgeInsets(top: 0, leading: isRaw ? 10 : layer.tool == .crop ? 10 - inset : 4, bottom: 8, trailing: isRaw ? 10 - inset : 0))
     }
 
     /// The ratios are many for one row.

@@ -54,7 +54,7 @@ public enum Tool: String, CaseIterable, Identifiable, Sendable {
     /// and the choice above them is of a channel.
     public var items: [Item] {
         switch self {
-        case .raw: dials(.exposure, .recovery, .kelvin, .tint, .noise, .rawSharpness) + [.choice]
+        case .raw: [.choice] + dials(.exposure, .recovery, .kelvin, .tint, .noise, .rawSharpness)
         case .crop: [.choice] + dials(.straighten, .vertical, .horizontal)
         case .adjust: dials(.brightness, .contrast, .saturation, .ambiance, .highlights, .shadows, .temperature)
         case .details: dials(.structure, .sharpness)

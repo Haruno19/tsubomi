@@ -6,7 +6,7 @@ What Tsubomi is, as agreed with the author on 23 December 2026. It replaces Snap
 
 | Tool | | What's in it |
 |---|---|---|
-| **Raw** | once, first | Exposure, highlight recovery, temperature, tint, noise reduction, sharpening, and the decoder where a camera has its own. Only there for RAW files |
+| **Raw** | once, first | The decoder where a camera has its own, exposure, highlight recovery, temperature, tint, noise reduction, sharpening. Only there for RAW files |
 | **Adjust** | layer | Brightness, contrast, saturation, ambiance, highlights, shadows, temperature |
 | **Details** | layer | Structure, sharpness |
 | **Color** | layer | Color grading: a tint each for shadows, midtones and highlights, and the balance between them |
